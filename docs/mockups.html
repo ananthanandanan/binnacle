@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binnacle Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{
+  --page:#0d1014; --ink:#c9d1d9; --dim:#6e7781; --faint:#30363d; --panel:#11151a;
+  --term:#0a0d10; --line:#2a313a; --accent:#7ee0b5; --blue:#79b8ff; --amber:#f2c66d;
+  --red:#ff7b72; --violet:#d2a8ff; --sel:#1c2a24; --prod:#ff7b72; --stg:#79b8ff;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;
+  padding:24px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:700 26px/1.2 "JetBrains Mono",ui-monospace,monospace;margin:0 0 6px;color:#fff}
+h1 span{color:var(--accent)}
+.lede{color:var(--dim);max-width:70ch;margin:0 0 20px}
+h2{font:600 18px/1.3 Inter,sans-serif;margin:40px 0 8px;color:#fff;text-wrap:balance}
+p,li{max-width:75ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.tabs button{font:600 12.5px "JetBrains Mono",monospace;background:var(--panel);color:var(--dim);
+  border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--term);background:var(--accent);border-color:var(--accent)}
+.case{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:6px;padding:10px 14px;margin:0 0 12px;font-size:14px}
+.case b{color:#fff}
+/* terminal */
+.term{background:var(--term);border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.chrome{display:flex;align-items:center;gap:7px;padding:9px 12px;background:#161b22;border-bottom:1px solid var(--line)}
+.chrome i{width:11px;height:11px;border-radius:50%;background:#3a4048;display:block}
+.chrome em{font:12px "JetBrains Mono",monospace;color:var(--dim);font-style:normal;margin-left:8px}
+.scroll{overflow-x:auto}
+.screen{font:12.5px/1.6 "JetBrains Mono",ui-monospace,monospace;min-width:900px;padding:0}
+.bar{display:flex;gap:14px;align-items:center;padding:4px 12px;background:#151b21;border-bottom:1px solid var(--line);white-space:nowrap}
+.bar.bottom{border-top:1px solid var(--line);border-bottom:0}
+.brand{color:var(--term);background:var(--accent);padding:0 7px;font-weight:700}
+.k{color:var(--term);background:var(--dim);padding:0 5px;border-radius:2px;font-weight:700}
+.env-p{color:var(--term);background:var(--prod);padding:0 7px;font-weight:700}
+.env-s{color:var(--term);background:var(--stg);padding:0 7px;font-weight:700}
+.body{display:grid;gap:10px;padding:10px 12px}
+.pane{border:1px solid var(--line);border-radius:4px;position:relative;padding:12px 10px 8px;min-width:0}
+.pane>.t{position:absolute;top:-9px;left:10px;background:var(--term);padding:0 6px;color:var(--accent);font-weight:600}
+.pane.focus{border-color:var(--accent)}
+.row{display:flex;gap:12px;white-space:pre}
+.g{color:var(--accent)} .b{color:var(--blue)} .a{color:var(--amber)} .r{color:var(--red)} .v{color:var(--violet)} .d{color:var(--dim)} .w{color:#fff}
+.sel{background:var(--sel);box-shadow:inset 2px 0 0 var(--accent)}
+table.tt{border-collapse:collapse;width:100%}
+.tt td,.tt th{padding:1px 10px 1px 0;text-align:left;white-space:nowrap;vertical-align:top}
+.tt th{color:var(--dim);font-weight:400;border-bottom:1px solid var(--faint)}
+.meter{display:inline-block;width:110px;height:9px;background:var(--faint);vertical-align:middle;position:relative}
+.meter>s{position:absolute;inset:0 auto 0 0;background:var(--accent)}
+pre.cmd{margin:0;white-space:pre-wrap;color:var(--dim)}
+.overlay{position:relative}
+.palette{position:absolute;left:50%;top:40px;transform:translateX(-50%);width:600px;background:#141a20;
+  border:1px solid var(--accent);border-radius:6px;padding:8px 0;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.palette .in{padding:2px 12px 8px;border-bottom:1px solid var(--line);color:#fff}
+.palette .it{padding:1px 12px;display:flex;justify-content:space-between}
+.dimmed{opacity:.25}
+.note{color:var(--dim);font-size:13.5px;margin:10px 2px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
+.card h3{margin:0 0 6px;font-size:15px;color:#fff}
+.card ul{margin:0;padding-left:18px}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em;color:var(--violet)}
+.verdict{border-color:var(--accent)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1><span>binnacle</span> · terminal mockups</h1>
+<p class="lede">What Binnacle could look like. Each screen answers one question you would otherwise answer with several AWS CLI commands. All data is made up: three made-up products (Storefront, Helpdesk, Ledger), grouped by the optional config file. Nothing here is live.</p>
+
+<div class="tabs" role="tablist" id="tabs"></div>
+<div id="case" class="case"></div>
+
+<div class="term">
+  <div class="chrome"><i></i><i></i><i></i><em id="title">binnacle</em></div>
+  <div class="scroll"><div class="screen" id="screen"></div></div>
+</div>
+<p class="note">Press keys <code>1</code> to <code>9</code> on this page to switch screens, or use the buttons.</p>
+
+<h2>Can it be one file?</h2>
+<div class="grid2">
+  <div class="card verdict">
+    <h3>Yes: write it in Go</h3>
+    <ul>
+      <li>Go builds one file with nothing else to install: no Python, no AWS CLI, no libraries.</li>
+      <li>Bubble Tea and Lip Gloss draw screens like these. The AWS SDK for Go reads the normal <code>~/.aws</code> profiles, SSO included.</li>
+      <li>One command builds it for Mac (Apple chip and Intel) and Linux. The file is about 20 to 30 MB.</li>
+      <li>Starts in well under a second. Copy the file to a teammate and it runs.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>The other ways, and why not</h3>
+    <ul>
+      <li><b>Bash script:</b> one file, but it needs the AWS CLI, <code>jq</code>, and <code>fzf</code> installed, and a screen like the settings diff is painful in Bash.</li>
+      <li><b>Python with Textual:</b> nice screens, but a single file needs PyInstaller. That gives a large file that starts slowly and breaks between Mac versions.</li>
+      <li><b>Rust with Ratatui:</b> also one file and fast, but slower to write than Go for a tool like this.</li>
+    </ul>
+  </div>
+</div>
+</div>
+
+<script>
+const S = {};
+const bar = (env, crumb) => `<div class="bar"><span class="brand">binnacle</span><span>profile <span class="w">acme-dev</span></span><span>account <span class="w">1234…5678</span></span><span>region <span class="w">eu-west-1</span></span>${env}<span class="d">${crumb}</span><span style="margin-left:auto" class="d">refreshed 4s ago</span></div>`;
+const keys = k => `<div class="bar bottom">${k.map(([a,b])=>`<span><span class="k">${a}</span> ${b}</span>`).join("")}</div>`;
+const both = `<span class="env-s">STAGING</span><span class="env-p">PRODUCTION</span>`;
+
+S.home = {
+ name:"Home", title:"binnacle: home",
+ case:"<b>Use case:</b> \"Is everything up?\" One look at all products in both environments, with the last deploy and anything that needs attention. This replaces about ten <code>describe</code> commands.",
+ html: bar(both,"home") + `<div class="body" style="grid-template-columns:2fr 1fr">
+ <div class="pane focus"><span class="t">Products</span><table class="tt">
+ <tr><th></th><th>STAGING</th><th></th><th>PRODUCTION</th><th></th></tr>
+ <tr class="sel"><td class="w">Storefront</td><td><span class="g">●</span> web <span class="g">●</span> api 1/1 <span class="g">●</span> db</td><td class="d">a41c9d2 · 2h ago</td><td><span class="g">●</span> web <span class="g">●</span> api 2/2 <span class="g">●</span> db</td><td class="d">7b03e1f · 11d ago</td></tr>
+ <tr><td class="w">Helpdesk</td><td><span class="g">●</span> web <span class="g">●</span> api 1/1 <span class="g">●</span> db</td><td class="d">d92e4a0 · 1d ago</td><td><span class="g">●</span> web <span class="g">●</span> api 2/2 <span class="a">●</span> db</td><td class="d">3f6b2c8 · 14d ago</td></tr>
+ <tr><td class="w">Ledger</td><td><span class="g">●</span> web <span class="a">◐</span> api 0/1 <span class="g">●</span> db</td><td class="a">b58d1e7 · deploying</td><td><span class="g">●</span> web <span class="g">●</span> api run <span class="a">●</span> db</td><td class="d">0c4f9a3 · 3d ago</td></tr>
+ </table>
+ <div style="margin-top:10px" class="d">dev is 4 commits ahead of main in ledger-api · 3 repos have dev ≠ main</div></div>
+ <div class="pane"><span class="t">Needs attention</span>
+ <div class="row"><span class="a">▲</span> Ledger staging deploy running (3m)</div>
+ <div class="row"><span class="r">▲</span> 2 prod databases open to internet</div>
+ <div class="row"><span class="a">▲</span> image scan: 11 critical (staging)</div>
+ <div class="row"><span class="d">●</span> 6 unused resources · ~$40/mo</div>
+ <div class="row"><span class="d">●</span> month so far: $142 · budget $250</div></div>
+ </div>` + keys([["↑↓","move"],["enter","open"],["/","filter"],[":","command"],["e","switch env"],["?","help"],["q","quit"]])
+};
+
+S.service = {
+ name:"Service", title:"binnacle: storefront-staging",
+ case:"<b>Use case:</b> \"What is the API doing right now?\" Tasks, the current deployment, health, image, and size on one screen. The <b>Command behind this</b> box shows the exact AWS CLI calls, so you can check what the tool did and learn the commands.",
+ html: bar(`<span class="env-s">STAGING</span>`,"home › Storefront › api") + `<div class="body" style="grid-template-columns:240px 1fr">
+ <div class="pane"><span class="t">/ storefront</span>
+ <div class="row d">STAGING</div>
+ <div class="row">  web     amplify</div>
+ <div class="row sel">  api     ecs</div>
+ <div class="row">  db      rds</div>
+ <div class="row">  files   s3</div>
+ <div class="row">  login   cognito</div>
+ <div class="row">  secrets 3</div>
+ <div class="row">  stacks  2</div>
+ <div class="row d">PRODUCTION</div>
+ <div class="row">  web     amplify</div>
+ <div class="row">  api     ecs</div>
+ <div class="row">  db      rds</div></div>
+ <div class="pane focus"><span class="t">storefront-staging · ECS Express</span>
+ <div class="row"><span class="w">[Overview]</span> <span class="d">Logs  Settings  Deploys  Events  Scaling</span></div><br>
+ <table class="tt">
+ <tr><td class="d">status</td><td><span class="g">● ACTIVE</span>   tasks <span class="w">1</span> running / 1 wanted (min 1, max 2)</td></tr>
+ <tr><td class="d">health</td><td><span class="g">/ready 200</span> in 41 ms · last failure 2h ago (during deploy)</td></tr>
+ <tr><td class="d">deploy</td><td>completed 2h ago · image <span class="v">sha256:9f3c…e1a0</span> · commit a41c9d2</td></tr>
+ <tr><td class="d">size</td><td>1 vCPU, 4 GB · cpu <span class="meter"><s style="width:12%"></s></span> 12%  mem <span class="meter"><s style="width:31%"></s></span> 31%</td></tr>
+ <tr><td class="d">url</td><td class="b">https://fr-xxxx.ecs.eu-west-1.on.aws</td></tr>
+ <tr><td class="d">stack</td><td>storefront-staging-service · UPDATE_COMPLETE</td></tr>
+ </table><br>
+ <div class="pane"><span class="t">Command behind this</span><pre class="cmd">aws ecs describe-express-gateway-service --service-arn …/storefront-staging
+aws cloudwatch get-metric-data --metric-data-queries file://cpu-mem.json
+curl -s -o /dev/null -w '%{http_code} %{time_total}' https://fr-xxxx…/ready</pre></div>
+ </div></div>` + keys([["tab","next tab"],["l","logs"],["s","settings"],["d","diff with prod"],["c","copy command"],["o","open in console"],["esc","back"]])
+};
+
+S.logs = {
+ name:"Logs", title:"binnacle: storefront-staging › logs",
+ case:"<b>Use case:</b> \"Why did that request fail?\" Live logs with a filter box, colors by level, and a jump to the time of an error. Pressing <code>t</code> on a line opens the same time in the other environment's logs.",
+ html: bar(`<span class="env-s">STAGING</span>`,"home › Storefront › api › logs") + `<div class="body">
+ <div class="pane focus"><span class="t">logs · following · filter: <span class="w">status&gt;=500 or ERROR</span>  (3 of 1,204 lines)</span>
+ <div class="row"><span class="d">14:02:11</span> <span class="b">INFO </span> GET  /ready 200 3ms</div>
+ <div class="row"><span class="d">14:02:19</span> <span class="b">INFO </span> POST /api/v1/orders/import 202 88ms  shop=demo-shop</div>
+ <div class="row sel"><span class="d">14:02:20</span> <span class="r">ERROR</span> import refused: callback URL points at production</div>
+ <div class="row"><span class="d">14:02:20</span> <span class="r">ERROR</span> POST /api/v1/orders/import/7f2 500 12ms</div>
+ <div class="row"><span class="d">14:02:31</span> <span class="b">INFO </span> GET  /api/v1/customers?page=1 200 54ms</div>
+ <div class="row"><span class="d">14:02:44</span> <span class="a">WARN </span> payment provider retry 1/3 after 429</div>
+ <div class="row"><span class="d">14:02:45</span> <span class="b">INFO </span> POST /api/v1/carts 201 210ms</div>
+ <div class="row d">▼ following new lines</div></div>
+ <div class="pane"><span class="t">line 3 detail</span><div class="row">task  <span class="w">a91c…</span>  stream api/api/a91c…  request id <span class="v">req-5b1e</span>   <span class="d">→ r: all lines for this request</span></div></div>
+ </div>` + keys([["/","filter"],["f","follow on/off"],["r","same request"],["t","same time in prod"],["[ ]","last 15m / 1h / 24h"],["y","copy line"]])
+};
+
+S.deploy = {
+ name:"Deploy watch", title:"binnacle: watch deploy",
+ case:"<b>Use case:</b> \"I pushed to dev. Did it land?\" One screen follows the GitHub run, the image push, the stack update, the task rollout, and the health check, in order. This is what we polled by hand after every merge.",
+ html: bar(`<span class="env-s">STAGING</span>`,"watch › ledger-api · dev · b58d1e7") + `<div class="body" style="grid-template-columns:1fr 1fr">
+ <div class="pane focus"><span class="t">Pipeline</span>
+ <div class="row"><span class="g">✔</span> GitHub run 45921…     tests        <span class="d">2m 10s</span></div>
+ <div class="row"><span class="g">✔</span>                         build image  <span class="d">6m 02s</span></div>
+ <div class="row"><span class="g">✔</span> ECR  ledger-staging   push         <span class="d">1m 40s</span></div>
+ <div class="row"><span class="g">✔</span> Stack ledger-staging-service  UPDATE_IN_PROGRESS → started</div>
+ <div class="row"><span class="a">◐</span> ECS rollout            new 0/1 starting · old 1/1 draining</div>
+ <div class="row"><span class="d">○</span> health  /ready        waiting</div>
+ <div class="row"><span class="d">○</span> old task stopped</div><br>
+ <div class="row">overall <span class="meter" style="width:260px"><s style="width:68%"></s></span> 68% · 11m 50s</div></div>
+ <div class="pane"><span class="t">New task, first lines</span>
+ <div class="row"><span class="d">14:20:03</span> alembic: running upgrade -&gt; head</div>
+ <div class="row"><span class="d">14:20:04</span> alembic: already at head, nothing to do</div>
+ <div class="row"><span class="d">14:20:06</span> uvicorn starting on :8000</div>
+ <div class="row"><span class="d">14:20:09</span> <span class="a">health check 1/3 …</span></div></div>
+ </div>` + keys([["w","pick a repo/branch"],["l","full logs"],["g","open GitHub run"],["n","notify when done"],["esc","back"]])
+};
+
+S.diff = {
+ name:"Settings diff", title:"binnacle: diff storefront prod ↔ staging",
+ case:"<b>Use case:</b> \"What is different between production and staging?\" Environment variables side by side. Secret-backed values show only where they come from and a short fingerprint, so you see <i>same</i> or <i>different</i> without ever seeing the value.",
+ html: bar(both,"diff › Storefront api") + `<div class="body"><div class="pane focus"><span class="t">Settings · 38 total · <span class="g">24 same</span> · <span class="a">11 different</span> · <span class="r">3 one side only</span>   [hide same: on]</span>
+ <table class="tt">
+ <tr><th>name</th><th>PRODUCTION</th><th>STAGING</th><th></th></tr>
+ <tr><td class="w">FEATURE_FLAGS</td><td>new-checkout,bulk-export</td><td class="d">(empty)</td><td class="a">≠ off in staging</td></tr>
+ <tr><td class="w">NOTIFICATIONS_ENABLED</td><td>true</td><td>false</td><td class="a">≠</td></tr>
+ <tr><td class="w">HELPDESK_APP_URL</td><td>https://helpdesk.example.com</td><td>https://dev.a1b2….amplifyapp.com</td><td class="a">≠</td></tr>
+ <tr class="sel"><td class="w">MAPS_API_KEY</td><td><span class="v">secret</span> fp 3a9f</td><td><span class="v">secret</span> fp 3a9f</td><td class="r">= same key in both!</td></tr>
+ <tr><td class="w">FIELD_ENCRYPTION_KEY</td><td><span class="v">secret</span> fp 81c2</td><td><span class="v">secret</span> fp 0d7e</td><td class="g">≠ good</td></tr>
+ <tr><td class="w">DATABASE_SSLMODE</td><td>require</td><td>verify-full</td><td class="a">≠</td></tr>
+ <tr><td class="w">SMS_PROVIDER_KEY</td><td><span class="v">secret</span> fp 55b0</td><td class="d">-</td><td class="r">prod only</td></tr>
+ <tr><td class="w">LEDGER_SHARED_SECRET</td><td class="d">-</td><td><span class="v">secret</span> fp c41a</td><td class="r">staging only</td></tr>
+ </table>
+ <div class="note">fp = first 4 characters of a hash of the value, made on your machine. The value itself is never shown or saved.</div></div></div>` + keys([["h","hide same"],["←→","pick sides"],["p","pick other service"],["x","export as Markdown"],["esc","back"]])
+};
+
+S.wiring = {
+ name:"Wiring check", title:"binnacle: wiring",
+ case:"<b>Use case:</b> \"Are the apps linked correctly?\" The bridge keys must match on both sides, every key a service asks for must exist in its secret (or no container starts), and each address must answer. Each check is a rule in the config file.",
+ html: bar(`<span class="env-s">STAGING</span>`,"wiring") + `<div class="body"><div class="pane focus"><span class="t">Links between apps</span>
+ <table class="tt">
+ <tr><th></th><th>check</th><th>result</th></tr>
+ <tr><td class="g">✔</td><td>Storefront HELPDESK_BRIDGE_SECRET = Helpdesk STOREFRONT_BRIDGE_SECRET</td><td>fingerprints match</td></tr>
+ <tr><td class="g">✔</td><td>Storefront LEDGER_SHARED_SECRET = Ledger STOREFRONT_SHARED_SECRET</td><td>fingerprints match</td></tr>
+ <tr><td class="g">✔</td><td>Storefront HELPDESK_APP_URL answers</td><td>200 in 180 ms</td></tr>
+ <tr><td class="g">✔</td><td>Storefront LEDGER_API_URL answers /ready</td><td>200 in 95 ms</td></tr>
+ <tr class="sel"><td class="r">✘</td><td>Ledger service asks for NEW_FEATURE_KEY</td><td class="r">missing in ledger/staging/runtime → no task will start</td></tr>
+ <tr><td class="g">✔</td><td>Helpdesk WEB_ORIGIN = its website address</td><td>same</td></tr>
+ <tr><td class="a">!</td><td>Storefront WEBHOOKS_LEDGER_URL</td><td class="a">not-set.invalid (left off on purpose)</td></tr>
+ </table></div></div>` + keys([["enter","show the two sides"],["r","run again"],["x","export"],["esc","back"]])
+};
+
+S.changes = {
+ name:"Who changed what", title:"binnacle: recent changes",
+ case:"<b>Use case:</b> \"Did anything change in AWS, and who did it?\" CloudTrail's write actions, newest first, grouped by person or key, with production in red. One screen instead of a CloudTrail query.",
+ html: bar(both,"changes · last 7 days · writes only") + `<div class="body"><div class="pane focus"><span class="t">Changes · filter: <span class="w">not cloudformation</span></span>
+ <table class="tt">
+ <tr><th>when</th><th>who</th><th>env</th><th>action</th><th>target</th></tr>
+ <tr><td class="d">today 14:18</td><td>github-deploy</td><td class="b">stg</td><td>UpdateStack</td><td>ledger-staging-service</td></tr>
+ <tr><td class="d">today 09:02</td><td>you</td><td class="b">stg</td><td>PutSecretValue</td><td>storefront/staging/runtime</td></tr>
+ <tr class="sel"><td class="d">2d ago 17:56</td><td>ops-shared <span class="a">(shared key)</span></td><td class="r">prod</td><td>AuthorizeSecurityGroupIngress</td><td>db port 5432 ← 1 address</td></tr>
+ <tr><td class="d">3d ago 12:48</td><td>you</td><td class="b">stg</td><td>ModifyLoadBalancerAttributes</td><td>idle timeout 300</td></tr>
+ </table>
+ <div class="note">Shared keys can't tell people apart. The tool marks them so you know to ask.</div></div></div>` + keys([["/","filter"],["enter","full event"],["p","prod only"],["u","by who"],["esc","back"]])
+};
+
+S.risks = {
+ name:"Risks & cost", title:"binnacle: risks and cost",
+ case:"<b>Use case:</b> \"What should we fix, and what are we paying for?\" Security gaps, image scan results, unused resources, and this month's spend by product and environment.",
+ html: bar(both,"risks · cost") + `<div class="body" style="grid-template-columns:1.2fr 1fr">
+ <div class="pane focus"><span class="t">Risks</span>
+ <div class="row"><span class="r">HIGH</span>  2 prod databases accept 5432 from 0.0.0.0/0</div>
+ <div class="row"><span class="r">HIGH</span>  live admin key inside a deploy file (ledger)</div>
+ <div class="row"><span class="a">MED </span>  staging uses production's maps key</div>
+ <div class="row"><span class="a">MED </span>  image scan: 11 critical, 116 high (Debian base)</div>
+ <div class="row"><span class="a">MED </span>  staging websites have no password</div>
+ <div class="row"><span class="d">LOW </span>  6 unused: App Runner, load balancer, EC2 …</div></div>
+ <div class="pane"><span class="t">Cost · this month so far · $142</span>
+ <div class="row">Storefront  prod <span class="meter"><s style="width:52%"></s></span> $38</div>
+ <div class="row">           stg  <span class="meter"><s style="width:30%;background:var(--stg)"></s></span> $22</div>
+ <div class="row">Helpdesk   prod <span class="meter"><s style="width:44%"></s></span> $32</div>
+ <div class="row">           stg  <span class="meter"><s style="width:25%;background:var(--stg)"></s></span> $18</div>
+ <div class="row">Ledger   prod <span class="meter"><s style="width:28%"></s></span> $20</div>
+ <div class="row">shared     stg  <span class="meter"><s style="width:17%;background:var(--stg)"></s></span> $12</div>
+ <div class="row d">month forecast $195 · budget $250</div></div>
+ </div>` + keys([["enter","details + how to fix"],["c","cost by service"],["x","export"],["esc","back"]])
+};
+
+S.palette = {
+ name:"Command palette", title:"binnacle: command palette",
+ case:"<b>Use case:</b> \"Take me there.\" Press <code>:</code> and type a few letters to jump to any service, log, diff, or check. Saved views (like <i>storefront prod vs staging</i>) live here too.",
+ html: bar(both,"home") + `<div class="overlay"><div class="body dimmed" style="grid-template-columns:2fr 1fr;min-height:300px">
+ <div class="pane"><span class="t">Products</span><div class="row">Storefront …</div><div class="row">Helpdesk …</div><div class="row">Ledger …</div></div>
+ <div class="pane"><span class="t">Needs attention</span><div class="row">…</div></div></div>
+ <div class="palette"><div class="in">: led lo<span class="g">▌</span></div>
+ <div class="it sel"><span>logs  ledger-staging api</span><span class="d">staging</span></div>
+ <div class="it"><span>logs  ledger prod (App Runner)</span><span class="r">prod</span></div>
+ <div class="it"><span>diff  ledger prod ↔ staging</span><span class="d">saved</span></div>
+ <div class="it"><span>watch deploy ledger-api dev</span><span class="d"></span></div>
+ <div class="it"><span>open console  ECS ledger-staging</span><span class="d"></span></div></div></div>` + keys([["enter","go"],["tab","next"],["esc","close"]])
+};
+
+const order = ["home","service","logs","deploy","diff","wiring","changes","risks","palette"];
+const tabs = document.getElementById("tabs");
+function show(id){
+  const s = S[id];
+  document.getElementById("screen").innerHTML = s.html;
+  document.getElementById("case").innerHTML = s.case;
+  document.getElementById("title").textContent = s.title;
+  [...tabs.children].forEach(b => b.setAttribute("aria-selected", b.dataset.id === id));
+}
+order.forEach((id,i) => {
+  const b = document.createElement("button");
+  b.role = "tab"; b.dataset.id = id; b.textContent = `${i+1} ${S[id].name}`;
+  b.onclick = () => show(id); tabs.appendChild(b);
+});
+document.addEventListener("keydown", e => { const n = +e.key; if (n>=1 && n<=order.length) show(order[n-1]); });
+show("home");
+</script>
+</body>
+</html>

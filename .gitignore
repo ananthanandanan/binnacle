@@ -1,0 +1,14 @@
+# Team config describes a real AWS setup. Keep it out of the repo.
+.binnacle.yaml
+
+# Build output
+/binnacle
+/dist/
+*.exe
+*.test
+*.out
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
