@@ -1,0 +1,20 @@
+# Opens a pull request once a month when a dependency has an update.
+version: 2
+updates:
+  # Go libraries in go.mod (Bubble Tea, Lip Gloss, AWS SDK, ...).
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      # One pull request for all AWS SDK packages instead of one each.
+      aws-sdk:
+        patterns: ["github.com/aws/*"]
+      charm:
+        patterns: ["github.com/charmbracelet/*"]
+
+  # The GitHub Actions used in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
