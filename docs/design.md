@@ -52,6 +52,56 @@ and Ledger.
 | 8 | Risks and cost | Security gaps, image scan results, unused resources, this month's cost by product and environment. | No. Cost by product does. |
 | 9 | Command palette | Press `:` and type a few letters to jump anywhere. Saved views live here. | No |
 
+## How the screens connect
+
+The keys come from the mockups. Arrows show the main paths. Three rules apply everywhere, so the
+map leaves them out:
+
+- `esc` goes back one screen. On Home, `q` quits.
+- `:` opens the command palette from any screen. From there, `enter` jumps to any screen.
+- `?` shows the keys for the current screen.
+
+```mermaid
+flowchart LR
+    start([binnacle starts]) -->|"--profile or AWS_PROFILE set"| home
+    start -->|"no profile given"| picker
+    picker["Profile picker<br/>(profiles in ~/.aws/config)"] -->|"enter"| home
+
+    home["1 · Home<br/>all services, needs attention"]
+    home -->|"enter on a service"| service
+    home -->|"e"| home_env["Home, other environment"]
+
+    service["2 · Service<br/>tasks, deploy, health, settings"]
+    service -->|"l"| logs
+    service -->|"d"| diff
+    service -->|"tab / s"| service_tabs["Service tabs<br/>(settings, tasks, ...)"]
+
+    logs["3 · Logs<br/>live, filtered"]
+    logs -->|"r"| logs_req["All lines of one request"]
+    logs -->|"t"| logs_prod["Same time in the other environment"]
+
+    diff["5 · Settings diff<br/>two services side by side"]
+    diff -->|"p"| diff_pick["Pick another service"]
+
+    home -->|"enter on a needs-attention item"| checks
+    palette["9 · Command palette (:)"] -->|"enter"| checks
+
+    subgraph checks ["Reached from Home or the palette"]
+        watch["4 · Deploy watch"]
+        wiring["6 · Wiring check"]
+        changes["7 · Who changed what"]
+        risks["8 · Risks and cost"]
+    end
+
+    watch -->|"l"| logs
+    wiring -->|"enter"| wiring_sides["The two sides of one rule"]
+    changes -->|"enter"| change_event["Full CloudTrail event"]
+    risks -->|"enter"| risk_detail["Details and how to fix"]
+```
+
+Not decided yet: the keys for switching profile and region inside the tool. They could be palette
+commands (`:profile`, `:region`) or their own keys.
+
 ## How you move through ECS
 
 ECS has three levels, and the tool follows them:
