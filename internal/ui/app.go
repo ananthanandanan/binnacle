@@ -2,9 +2,9 @@
 package ui
 
 import (
-	"github.com/charmbracelet/bubbles/list"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/list"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 )
@@ -18,11 +18,6 @@ const (
 )
 
 var (
-	barStyle = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(lipgloss.AdaptiveColor{Light: "#FFFFFF", Dark: "#FFFFFF"}).
-			Background(lipgloss.AdaptiveColor{Light: "#3B5BDB", Dark: "#364FC7"}).
-			Padding(0, 1)
 	bodyStyle = lipgloss.NewStyle().Padding(1, 2)
 	hintStyle = lipgloss.NewStyle().Faint(true)
 )
@@ -34,11 +29,24 @@ type App struct {
 	profile awsprofile.Profile // the picked profile, once on Home
 	width   int
 	height  int
+	isDark  bool // whether the terminal has a dark background
+}
+
+// barStyle is the style of the top bar. The blue is a bit lighter on a light
+// background.
+func barStyle(isDark bool) lipgloss.Style {
+	lightDark := lipgloss.LightDark(isDark)
+	return lipgloss.NewStyle().
+		Bold(true).
+		Foreground(lipgloss.Color("#FFFFFF")).
+		Background(lightDark(lipgloss.Color("#3B5BDB"), lipgloss.Color("#364FC7"))).
+		Padding(0, 1)
 }
 
 // NewApp starts on the profile picker.
 func NewApp(profiles []awsprofile.Profile) App {
-	return App{screen: screenPicker, picker: newPickerList(profiles)}
+	// Assume a dark terminal until the terminal tells us its background.
+	return App{screen: screenPicker, picker: newPickerList(profiles, true), isDark: true}
 }
 
 // Profile returns the picked profile, if any.
@@ -46,7 +54,8 @@ func (a App) Profile() (awsprofile.Profile, bool) {
 	return a.profile, a.screen == screenHome
 }
 
-func (a App) Init() tea.Cmd { return nil }
+// Init asks the terminal for its background color, so the colors suit it.
+func (a App) Init() tea.Cmd { return tea.RequestBackgroundColor }
 
 func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -56,7 +65,12 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.picker.SetSize(msg.Width, msg.Height-1)
 		return a, nil
 
-	case tea.KeyMsg:
+	case tea.BackgroundColorMsg:
+		a.isDark = msg.IsDark()
+		setPickerColors(&a.picker, a.isDark)
+		return a, nil
+
+	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			return a, tea.Quit
 		}
@@ -76,7 +90,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return a, nil
 }
 
-func (a App) updatePicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a App) updatePicker(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	// While typing a filter, every key goes to the filter box.
 	if a.picker.SettingFilter() {
 		var cmd tea.Cmd
@@ -98,7 +112,7 @@ func (a App) updatePicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return a, cmd
 }
 
-func (a App) updateHome(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (a App) updateHome(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "q":
 		return a, tea.Quit
@@ -108,7 +122,15 @@ func (a App) updateHome(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return a, nil
 }
 
-func (a App) View() string {
+func (a App) View() tea.View {
+	v := tea.NewView(a.content())
+	// AltScreen uses the whole terminal and puts it back as it was on exit.
+	v.AltScreen = true
+	return v
+}
+
+// content is the text of the screen that is showing.
+func (a App) content() string {
 	switch a.screen {
 	case screenHome:
 		return a.topBar() + "\n" + bodyStyle.Render(
@@ -130,5 +152,5 @@ func (a App) topBar() string {
 		text = "binnacle · profile " + a.profile.Name +
 			" · account – · region " + regionText(a.profile.Region)
 	}
-	return barStyle.Width(max(a.width, lipgloss.Width(text)+2)).Render(text)
+	return barStyle(a.isDark).Width(max(a.width, lipgloss.Width(text)+2)).Render(text)
 }

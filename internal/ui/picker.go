@@ -1,8 +1,8 @@
 package ui
 
 import (
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/list"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/list"
 
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 )
@@ -22,8 +22,9 @@ func (i profileItem) Description() string {
 	return kind + " · " + regionText(i.profile.Region)
 }
 
-// newPickerList builds the list of profiles.
-func newPickerList(profiles []awsprofile.Profile) list.Model {
+// newPickerList builds the list of profiles, with colors for a dark or light
+// terminal.
+func newPickerList(profiles []awsprofile.Profile, isDark bool) list.Model {
 	items := make([]list.Item, len(profiles))
 	for i, p := range profiles {
 		items[i] = profileItem{profile: p}
@@ -38,7 +39,16 @@ func newPickerList(profiles []awsprofile.Profile) list.Model {
 	quitKey := key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit"))
 	l.AdditionalShortHelpKeys = func() []key.Binding { return []key.Binding{pickKey, quitKey} }
 	l.AdditionalFullHelpKeys = l.AdditionalShortHelpKeys
+	setPickerColors(&l, isDark)
 	return l
+}
+
+// setPickerColors gives the list colors for a dark or light terminal.
+func setPickerColors(l *list.Model, isDark bool) {
+	l.Styles = list.DefaultStyles(isDark)
+	d := list.NewDefaultDelegate()
+	d.Styles = list.NewDefaultItemStyles(isDark)
+	l.SetDelegate(d)
 }
 
 // regionText shows a region, or says none is set.

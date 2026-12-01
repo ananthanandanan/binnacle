@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 	"github.com/ananthanandanan/binnacle/internal/ui"
@@ -30,7 +30,6 @@ func run() error {
 			"To add one, run: aws configure sso", configPath, credentialsPath)
 	}
 
-	// WithAltScreen uses the whole terminal and puts it back as it was on exit.
-	_, err = tea.NewProgram(ui.NewApp(profiles), tea.WithAltScreen()).Run()
+	_, err = tea.NewProgram(ui.NewApp(profiles)).Run()
 	return err
 }
