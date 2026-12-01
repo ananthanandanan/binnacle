@@ -61,7 +61,7 @@ func fakeList(_ context.Context, profile string) (inventory.Snapshot, error) {
 // newTestApp makes an app with an 80x24 terminal and the fake lookup and
 // list.
 func newTestApp() App {
-	m, _ := NewApp(testProfiles).WithLookup(fakeLookup).WithList(fakeList).
+	m, _ := NewApp(testProfiles).WithLookup(fakeLookup).WithList(fakeList).WithDetail(fakeDetail).
 		Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	return m.(App)
 }
@@ -94,7 +94,7 @@ func settle(a App, cmd tea.Cmd) App {
 }
 
 // filterResults runs cmd and returns any list.FilterMatchesMsg,
-// identityMsg, or servicesMsg it produces.
+// identityMsg, servicesMsg, or detailMsg it produces.
 // Commands that wait (like the cursor blink timer) are given up on after a
 // short time, since the tests don't need them.
 func filterResults(cmd tea.Cmd) []tea.Msg {
@@ -110,7 +110,7 @@ func filterResults(cmd tea.Cmd) []tea.Msg {
 		return nil
 	}
 	switch msg := msg.(type) {
-	case list.FilterMatchesMsg, identityMsg, servicesMsg:
+	case list.FilterMatchesMsg, identityMsg, servicesMsg, detailMsg:
 		return []tea.Msg{msg}
 	case tea.BatchMsg:
 		var out []tea.Msg

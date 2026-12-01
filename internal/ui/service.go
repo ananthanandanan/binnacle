@@ -1,0 +1,380 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ananthanandanan/binnacle/internal/awscfg"
+	"github.com/ananthanandanan/binnacle/internal/inventory"
+)
+
+// serviceView is the Service screen: one service in full.
+type serviceView struct {
+	describe inventory.DetailFunc
+	target   inventory.Service // the service picked on Home
+	loading  bool
+	detail   inventory.Detail
+	err      error
+	offset   int    // the first line shown, when the screen scrolls
+	note     string // a one-line message, like "Copied 2 commands"
+}
+
+// detailMsg is the answer to a describe, for one service of one profile.
+type detailMsg struct {
+	profile string
+	target  inventory.Service
+	detail  inventory.Detail
+	err     error
+}
+
+// sameService reports whether a and b are the same service.
+func sameService(a, b inventory.Service) bool {
+	return a.Kind == b.Kind && a.Cluster == b.Cluster && a.Name == b.Name
+}
+
+// WithDetail sets how the app reads one service for the Service screen.
+// main passes inventory.Describe; demo mode and tests pass made-up ones.
+// Without it, the Service screen makes no AWS calls.
+func (a App) WithDetail(f inventory.DetailFunc) App {
+	a.svc.describe = f
+	return a
+}
+
+// openService shows the Service screen for s and starts reading it.
+func (a App) openService(s inventory.Service) (App, tea.Cmd) {
+	a.screen = screenService
+	a.svc = serviceView{describe: a.svc.describe, target: s, loading: true}
+	return a, a.detailCmd()
+}
+
+// detailCmd reads the service in the background. The answer comes back to
+// Update as a detailMsg.
+func (a App) detailCmd() tea.Cmd {
+	profile, target, describe := a.profile.Name, a.svc.target, a.svc.describe
+	if describe == nil {
+		return func() tea.Msg {
+			return detailMsg{profile: profile, target: target, err: errors.New("service details are turned off")}
+		}
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
+		defer cancel()
+		d, err := describe(ctx, profile, target)
+		return detailMsg{profile: profile, target: target, detail: d, err: err}
+	}
+}
+
+// loadedDetail stores a describe answer. The fresh service also replaces
+// its row on Home, so going back shows the same state.
+func (a App) loadedDetail(msg detailMsg) App {
+	a.svc.loading = false
+	a.svc.detail, a.svc.err = msg.detail, msg.err
+	a.svc.offset = 0
+	if msg.err == nil {
+		for i, s := range a.home.snap.Services {
+			if sameService(s, msg.target) {
+				a.home.snap.Services[i] = msg.detail.Service
+			}
+		}
+	}
+	return a
+}
+
+// commands are the AWS CLI commands for the service on screen.
+func (a App) commands() []string {
+	s := a.svc.target
+	if !a.svc.loading && a.svc.err == nil {
+		s = a.svc.detail.Service
+	}
+	region := ""
+	if a.profile.Region == "" {
+		region = awscfg.DefaultRegion
+	}
+	return inventory.Commands(s, a.profile.Name, region)
+}
+
+func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	v := &a.svc
+	v.note = ""
+	switch msg.String() {
+	case "q":
+		return a, tea.Quit
+	case "esc":
+		a.screen = screenHome
+		a.svc = serviceView{describe: a.svc.describe}
+	case "r":
+		if !v.loading {
+			return a.openService(v.target)
+		}
+	case "c":
+		cmds := a.commands()
+		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
+		if len(cmds) == 1 {
+			v.note = "Copied the command. Some terminals block this; then select it instead."
+		}
+		return a, tea.SetClipboard(strings.Join(cmds, "\n"))
+	case "up", "k":
+		v.offset = max(0, v.offset-1)
+	case "down", "j":
+		v.offset++ // serviceBody stops it at the end
+	case "home", "g":
+		v.offset = 0
+	case "end", "G":
+		v.offset = 1 << 30
+	}
+	return a, nil
+}
+
+// serviceBody is the Service screen below the top bar.
+func (a App) serviceBody() string {
+	v := a.svc
+	keys := "esc back · q quit"
+	switch {
+	case v.loading:
+		return "Reading " + v.target.Name + "…\n\n" + hintStyle.Render(keys)
+	case v.err != nil:
+		return errorText(v.err) + "\n\n" + hintStyle.Render("r try again · "+keys)
+	}
+
+	width := max(a.width, 20) - 4 // 4 is the body padding
+	lines := a.serviceLines(width)
+
+	var below []string
+	if v.note != "" {
+		below = append(below, "", v.note)
+	}
+	keys = "c copy commands · r refresh · esc back · q quit"
+	room := a.height - 1 - 2 - 1 - 1 - len(below) // top bar, padding, blank line, keys
+	if len(lines) > room {
+		keys = "↑↓ scroll · " + keys
+		room = max(1, room-1) // keep a line for "lines x–y of n"
+	}
+	room = max(1, room)
+	offset := min(v.offset, max(0, len(lines)-room))
+	end := min(len(lines), offset+room)
+
+	var b strings.Builder
+	for _, l := range lines[offset:end] {
+		b.WriteString(ansi.Truncate(l, width, "…") + "\n")
+	}
+	if end-offset < len(lines) {
+		b.WriteString(hintStyle.Render(fmt.Sprintf("lines %d–%d of %d", offset+1, end, len(lines))) + "\n")
+	}
+	for _, l := range below {
+		b.WriteString(ansi.Truncate(l, width, "…") + "\n")
+	}
+	b.WriteString("\n" + hintStyle.Render(ansi.Truncate(keys, width, "…")))
+	return b.String()
+}
+
+// serviceLines is everything about the service, one screen line each.
+// Lines longer than width are cut later, except events and commands, which
+// wrap so nothing is lost.
+func (a App) serviceLines(width int) []string {
+	d := a.svc.detail
+	s := d.Service
+	var out []string
+	add := func(l ...string) { out = append(out, l...) }
+	section := func(title string) { add("", boldStyle.Render(title)) }
+
+	add(boldStyle.Render(s.Name) + "  " + a.stateMark(s.State) + " " + s.State.String())
+	facts := []string{string(s.Kind)}
+	if s.Cluster != "" {
+		facts = append(facts, "cluster "+s.Cluster)
+	}
+	if s.Desired >= 0 {
+		facts = append(facts, fmt.Sprintf("%d/%d tasks running", s.Running, s.Desired))
+	}
+	if size := strings.Trim(d.CPU+" · "+d.Memory, " ·"); size != "" {
+		facts = append(facts, size)
+	}
+	add(strings.Join(facts, " · "))
+
+	if s.Kind == inventory.KindAppRunner {
+		section("Service")
+		deployed := "–"
+		if !s.LastDeploy.IsZero() {
+			deployed = inventory.Since(d.At, s.LastDeploy) + " ago"
+		}
+		url := "–"
+		if s.URL != "" {
+			url = "https://" + s.URL
+		}
+		add(a.pairs([][2]string{
+			{"URL", url},
+			{"Health check", orDash(d.HealthCheck)},
+			{"Source", orDash(inventory.ShortImage(d.Source))},
+			{"Instance role", orDash(d.InstanceRole)},
+			{"Last change", deployed},
+		})...)
+	} else {
+		section("Deploys")
+		if len(s.Deployments) == 0 {
+			add(hintStyle.Render("  No deploys reported."))
+		}
+		for i, dep := range s.Deployments {
+			which := "now"
+			if i > 0 {
+				which = "old"
+			}
+			started := ""
+			if !dep.Started.IsZero() {
+				started = "  started " + inventory.Since(d.At, dep.Started) + " ago"
+			}
+			add(fmt.Sprintf("  %s %s  %s  %s  %d/%d tasks%s", a.rolloutMark(dep.Rollout), which, dep.Version,
+				rolloutText(dep.Rollout), dep.Running, dep.Desired, started))
+			if dep.Rollout != "COMPLETED" && dep.Reason != "" {
+				add(wrap(dep.Reason, width, "      ", hintStyle)...)
+			}
+		}
+
+		section("Containers")
+		if len(d.Containers) == 0 {
+			add(hintStyle.Render("  No containers reported."))
+		} else {
+			add(a.containerTable(d.Containers)...)
+		}
+
+		section("Roles")
+		add(a.pairs([][2]string{
+			{"Task role", orDash(d.TaskRole)},
+			{"Execution role", orDash(d.ExecutionRole)},
+		})...)
+
+		section("Recent events")
+		if len(s.Events) == 0 {
+			add(hintStyle.Render("  No events."))
+		}
+		prefix := "(service " + s.Name + ") "
+		for _, e := range s.Events {
+			when := fmt.Sprintf("%-4s", inventory.Since(d.At, e.At))
+			msg := wrap(strings.TrimPrefix(e.Message, prefix), width, "        ", lipgloss.NewStyle())
+			msg[0] = "  " + hintStyle.Render(when) + "  " + strings.TrimLeft(msg[0], " ")
+			add(msg...)
+		}
+	}
+
+	section("Command behind this")
+	add(hintStyle.Render("  Run these to read the same data yourself. Binnacle never runs them."))
+	for _, c := range a.commands() {
+		// "$ " marks where each command starts, since long ones wrap.
+		lines := wrap(c, width, "      ", lipgloss.NewStyle())
+		lines[0] = "    " + hintStyle.Render("$") + " " + strings.TrimLeft(lines[0], " ")
+		add(lines...)
+	}
+	return out
+}
+
+// containerTable lists the containers with a header row.
+func (a App) containerTable(cs []inventory.Container) []string {
+	rows := [][]string{{"NAME", "ESSENTIAL", "PORTS", "IMAGE"}}
+	for _, c := range cs {
+		essential := "no (sidecar)"
+		if c.Essential {
+			essential = "yes"
+		}
+		var ports []string
+		for _, p := range c.Ports {
+			ports = append(ports, fmt.Sprint(p))
+		}
+		rows = append(rows, []string{c.Name, essential, orDash(strings.Join(ports, ",")), inventory.ShortImage(c.Image)})
+	}
+	widths := make([]int, 4)
+	for _, r := range rows {
+		for i, cell := range r {
+			widths[i] = max(widths[i], lipgloss.Width(cell))
+		}
+	}
+	var out []string
+	for n, r := range rows {
+		var parts []string
+		for i, cell := range r {
+			parts = append(parts, cell+strings.Repeat(" ", widths[i]-lipgloss.Width(cell)))
+		}
+		line := "  " + strings.TrimRight(strings.Join(parts, "  "), " ")
+		if n == 0 {
+			line = hintStyle.Render(line)
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// pairs lines up label and value pairs.
+func (a App) pairs(ps [][2]string) []string {
+	w := 0
+	for _, p := range ps {
+		w = max(w, lipgloss.Width(p[0]))
+	}
+	var out []string
+	for _, p := range ps {
+		out = append(out, "  "+hintStyle.Render(p[0]+strings.Repeat(" ", w-lipgloss.Width(p[0])))+"  "+p[1])
+	}
+	return out
+}
+
+// wrap breaks plain text into lines that fit width, each starting with
+// indent and drawn in style. It breaks only at spaces, so a command like
+// "--profile" is never split, unless a word is longer than a whole line.
+func wrap(text string, width int, indent string, style lipgloss.Style) []string {
+	w := max(10, width-len(indent))
+	var lines []string
+	line := ""
+	for _, word := range strings.Fields(text) {
+		switch {
+		case line == "":
+			line = word
+		case len([]rune(line))+1+len([]rune(word)) <= w:
+			line += " " + word
+		default:
+			lines = append(lines, line)
+			line = word
+		}
+		for r := []rune(line); len(r) > w; r = []rune(line) {
+			lines = append(lines, string(r[:w]))
+			line = string(r[w:])
+		}
+	}
+	lines = append(lines, line)
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = indent + style.Render(l)
+	}
+	return out
+}
+
+// orDash is s, or "–" when s is empty.
+func orDash(s string) string {
+	if s == "" {
+		return "–"
+	}
+	return s
+}
+
+// rolloutText says a rollout state in plain words: "IN_PROGRESS" is
+// "in progress".
+func rolloutText(r string) string {
+	if r == "" {
+		return "unknown"
+	}
+	return strings.ToLower(strings.ReplaceAll(r, "_", " "))
+}
+
+// rolloutMark is the colored symbol for a rollout state.
+func (a App) rolloutMark(r string) string {
+	switch r {
+	case "COMPLETED":
+		return a.colored("●", colorGood)
+	case "IN_PROGRESS":
+		return a.colored("◐", colorWarn)
+	case "FAILED":
+		return a.colored("✖", colorBad)
+	}
+	return a.colored("○", colorInfo)
+}

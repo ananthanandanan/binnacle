@@ -137,6 +137,9 @@ func listECSCluster(ctx context.Context, lim limiter, client *ecs.Client, cluste
 	return out, nil
 }
 
+// maxEvents is how many ECS service events are kept.
+const maxEvents = 5
+
 // fromECS turns an ECS service into a Service.
 func fromECS(s ecstypes.Service, cluster string) Service {
 	svc := Service{
@@ -146,6 +149,28 @@ func fromECS(s ecstypes.Service, cluster string) Service {
 		Running: int(s.RunningCount),
 		Desired: int(s.DesiredCount),
 		Version: lastPart(aws.ToString(s.TaskDefinition)),
+		ARN:     aws.ToString(s.ServiceArn),
+	}
+	for _, d := range s.Deployments {
+		dep := Deployment{
+			Status:  aws.ToString(d.Status),
+			Rollout: string(d.RolloutState),
+			Reason:  aws.ToString(d.RolloutStateReason),
+			Version: lastPart(aws.ToString(d.TaskDefinition)),
+			Started: aws.ToTime(d.CreatedAt),
+			Running: int(d.RunningCount),
+			Desired: int(d.DesiredCount),
+		}
+		// The current deploy goes first.
+		if dep.Status == "PRIMARY" {
+			svc.Deployments = append([]Deployment{dep}, svc.Deployments...)
+		} else {
+			svc.Deployments = append(svc.Deployments, dep)
+		}
+	}
+	// AWS keeps up to 100 events, newest first. The screen needs a few.
+	for _, e := range s.Events[:min(len(s.Events), maxEvents)] {
+		svc.Events = append(svc.Events, Event{At: aws.ToTime(e.CreatedAt), Message: aws.ToString(e.Message)})
 	}
 	var primary *ecstypes.Deployment
 	for i, d := range s.Deployments {
@@ -210,6 +235,8 @@ func fromAppRunner(s artypes.ServiceSummary) Service {
 		Running:    -1,
 		Desired:    -1,
 		LastDeploy: aws.ToTime(s.UpdatedAt),
+		ARN:        aws.ToString(s.ServiceArn),
+		URL:        aws.ToString(s.ServiceUrl),
 	}
 	switch s.Status {
 	case artypes.ServiceStatusCreateFailed, artypes.ServiceStatusDeleteFailed:

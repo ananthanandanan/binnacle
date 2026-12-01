@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/ananthanandanan/binnacle/internal/awsid"
+	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
 func TestEveryProfileAnswers(t *testing.T) {
@@ -41,6 +42,35 @@ func TestEveryWorkingProfileHasServices(t *testing.T) {
 		}
 		if err != nil || len(snap.Services) == 0 {
 			t.Errorf("%s: got %d services, %v", p.Name, len(snap.Services), err)
+		}
+	}
+}
+
+func TestDetailForEveryService(t *testing.T) {
+	for profile := range services {
+		snap, err := List(context.Background(), profile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range snap.Services {
+			d, err := Detail(context.Background(), profile, s)
+			if err != nil {
+				t.Fatalf("%s/%s: %v", profile, s.Name, err)
+			}
+			if d.Service.Name != s.Name || d.Service.ARN == "" || d.CPU == "" {
+				t.Errorf("%s/%s: %+v", profile, s.Name, d)
+			}
+			if s.Kind == inventory.KindECS && (len(d.Containers) == 0 || len(d.Service.Deployments) == 0 || len(d.Service.Events) == 0) {
+				t.Errorf("%s/%s: no containers, deploys, or events", profile, s.Name)
+			}
+		}
+	}
+}
+
+func TestPrevious(t *testing.T) {
+	for in, want := range map[string]string{"ledger-api:18": "ledger-api:17", "ledger-api:1": "ledger-api:1", "": ""} {
+		if got := previous(in); got != want {
+			t.Errorf("previous(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

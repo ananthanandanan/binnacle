@@ -61,8 +61,9 @@ func run() error {
 		app = ui.NewAppWithProfile(profiles, profile)
 	}
 	// All AWS calls are read-only: sts:GetCallerIdentity for the account,
-	// then the ECS and App Runner list calls for Home.
-	app = app.WithLookup(awsid.Lookup).WithList(inventory.List)
+	// the ECS and App Runner list calls for Home, and the describe calls
+	// for the Service screen.
+	app = app.WithLookup(awsid.Lookup).WithList(inventory.List).WithDetail(inventory.Describe)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }
@@ -80,7 +81,7 @@ func runDemo(profileFlag string) error {
 	if ok {
 		app = ui.NewAppWithProfile(profiles, profile)
 	}
-	app = app.WithLookup(demo.Lookup).WithList(demo.List).WithDemo()
+	app = app.WithLookup(demo.Lookup).WithList(demo.List).WithDetail(demo.Detail).WithDemo()
 	_, err = tea.NewProgram(app).Run()
 	return err
 }

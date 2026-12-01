@@ -56,6 +56,32 @@ type Service struct {
 	Running, Desired int
 	LastDeploy       time.Time // when the current version started rolling out; zero if not known
 	Version          string    // the ECS task definition, like storefront-api:42
+
+	ARN string // the service's ARN; App Runner needs it to describe the service
+	URL string // the App Runner web address; "" for ECS
+
+	// Deployments are the ECS deploys going on now, the current one
+	// (PRIMARY) first. Events are the newest ECS service events, newest
+	// first. Both are empty for App Runner.
+	Deployments []Deployment
+	Events      []Event
+}
+
+// Deployment is one ECS deploy: the version it rolls out and how far it is.
+type Deployment struct {
+	Status  string // PRIMARY (the newest) or ACTIVE (an older one still running)
+	Rollout string // COMPLETED, IN_PROGRESS, or FAILED
+	Reason  string // why the rollout is in that state, in AWS's words
+	Version string // the task definition, like storefront-api:42
+	Started time.Time
+	// Running and Desired are this deploy's task counts.
+	Running, Desired int
+}
+
+// Event is one line from an ECS service's event log.
+type Event struct {
+	At      time.Time
+	Message string
 }
 
 // Snapshot is everything Home shows for one profile, at one time.

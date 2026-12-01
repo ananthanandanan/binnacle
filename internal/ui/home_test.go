@@ -57,8 +57,8 @@ func TestHomeCursor(t *testing.T) {
 		t.Errorf("after k on %q, want ledger-api", got)
 	}
 	a, _ = press(t, a, enter)
-	if !strings.Contains(a.View().Content, "Service screen comes next") {
-		t.Error("enter on a service says nothing")
+	if a.screen != screenService || a.svc.target.Name != "ledger-api" {
+		t.Errorf("enter opened %q (screen %d), want the Service screen for ledger-api", a.svc.target.Name, a.screen)
 	}
 }
 

@@ -21,6 +21,7 @@ type screen int
 const (
 	screenPicker screen = iota
 	screenHome
+	screenService
 )
 
 var (
@@ -60,9 +61,10 @@ type App struct {
 	height  int
 	isDark  bool // whether the terminal has a dark background
 	lookup  LookupFunc
-	ident   identity // the account of the picked profile
-	demo    bool     // showing made-up data (--demo)
-	home    home     // the Home screen's service list
+	ident   identity    // the account of the picked profile
+	demo    bool        // showing made-up data (--demo)
+	home    home        // the Home screen's service list
+	svc     serviceView // the Service screen
 }
 
 // barStyle is the style of the top bar. The blue is a bit lighter on a light
@@ -123,7 +125,7 @@ func NewAppWithProfile(profiles []awsprofile.Profile, p awsprofile.Profile) App 
 
 // Profile returns the picked profile, if any.
 func (a App) Profile() (awsprofile.Profile, bool) {
-	return a.profile, a.screen == screenHome
+	return a.profile, a.screen != screenPicker
 }
 
 // Init asks the terminal for its background color, so the colors suit it.
@@ -187,6 +189,13 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case detailMsg:
+		// Ignore an answer for a service that is no longer open.
+		if a.screen == screenService && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
+			a = a.loadedDetail(msg)
+		}
+		return a, nil
+
 	case tea.BackgroundColorMsg:
 		a.isDark = msg.IsDark()
 		setPickerColors(&a.picker, a.isDark)
@@ -201,6 +210,8 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a.updatePicker(msg)
 		case screenHome:
 			return a.updateHome(msg)
+		case screenService:
+			return a.updateService(msg)
 		}
 	}
 
@@ -245,6 +256,8 @@ func (a App) content() string {
 	switch a.screen {
 	case screenHome:
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.homeBody())
+	case screenService:
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.serviceBody())
 	default:
 		return a.topBar() + "\n" + a.picker.View()
 	}
@@ -261,7 +274,7 @@ func (a App) topBar() string {
 	// Longest first. On a narrow screen, use the first that fits, so the
 	// account and region are never cut off.
 	texts := []string{brand + " · no profile picked yet"}
-	if a.screen == screenHome {
+	if a.screen != screenPicker {
 		account, region := a.accountText(), regionText(a.profile.Region)
 		texts = []string{
 			brand + " · profile " + a.profile.Name + " · account " + account + " · region " + region,

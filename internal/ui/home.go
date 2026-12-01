@@ -24,7 +24,7 @@ type home struct {
 	cursor    int    // the highlighted row, counted in the filtered list
 	filter    string // only rows containing this text are shown
 	filtering bool   // typing into the filter
-	note      string // a one-line message, like "Service screen comes next"
+	note      string // a one-line message
 }
 
 // servicesMsg is the answer to a list, for one profile.
@@ -133,7 +133,7 @@ func (a App) updateHome(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		h.cursor = max(0, rows-1)
 	case "enter":
 		if rows > 0 {
-			h.note = "The Service screen comes next."
+			return a.openService(h.visible()[h.cursor])
 		}
 	}
 	return a, nil
