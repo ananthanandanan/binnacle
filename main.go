@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
+	"github.com/ananthanandanan/binnacle/internal/cache"
 	"github.com/ananthanandanan/binnacle/internal/demo"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/logs"
@@ -64,7 +66,7 @@ func run() error {
 	// All AWS calls are read-only: sts:GetCallerIdentity for the account,
 	// the ECS and App Runner list calls for Home, and the describe calls
 	// for the Service screen.
-	app = app.WithLookup(awsid.Lookup).WithList(inventory.List).WithDetail(inventory.Describe).WithLogs(logs.Read)
+	app = withCache(app, awsid.Lookup, inventory.List, inventory.Describe).WithLogs(logs.Read)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }
@@ -82,7 +84,34 @@ func runDemo(profileFlag string) error {
 	if ok {
 		app = ui.NewAppWithProfile(profiles, profile)
 	}
-	app = app.WithLookup(demo.Lookup).WithList(demo.List).WithDetail(demo.Detail).WithLogs(demo.Logs).WithDemo()
+	app = withCache(app, demo.Lookup, demo.List, demo.Detail).WithLogs(demo.Logs).WithDemo()
 	_, err = tea.NewProgram(app).Run()
 	return err
+}
+
+// withCache gives the app the account lookup, the service list, and the
+// service details, each keeping its answers for a few seconds. Going back
+// and forth between screens then does not call AWS again. Logs are not
+// kept: new lines come all the time.
+func withCache(app ui.App, lookup ui.LookupFunc, list inventory.ListFunc, describe inventory.DetailFunc) ui.App {
+	ids := cache.New[string, awsid.Identity](cache.TTL)
+	lists := cache.New[string, inventory.Snapshot](cache.TTL)
+	details := cache.New[[4]string, inventory.Detail](cache.TTL)
+	return app.
+		WithLookup(func(ctx context.Context, profile string) (awsid.Identity, error) {
+			return ids.Get(ctx, profile, func(ctx context.Context) (awsid.Identity, error) {
+				return lookup(ctx, profile)
+			})
+		}).
+		WithList(func(ctx context.Context, profile string) (inventory.Snapshot, error) {
+			return lists.Get(ctx, profile, func(ctx context.Context) (inventory.Snapshot, error) {
+				return list(ctx, profile)
+			})
+		}).
+		WithDetail(func(ctx context.Context, profile string, s inventory.Service) (inventory.Detail, error) {
+			key := [4]string{profile, string(s.Kind), s.Cluster, s.Name}
+			return details.Get(ctx, key, func(ctx context.Context) (inventory.Detail, error) {
+				return describe(ctx, profile, s)
+			})
+		})
 }

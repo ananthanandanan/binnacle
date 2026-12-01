@@ -12,6 +12,7 @@ import (
 
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
+	"github.com/ananthanandanan/binnacle/internal/cache"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
@@ -51,6 +52,15 @@ type identityMsg struct {
 	profile string
 	id      awsid.Identity
 	err     error
+	fresh   bool // the lookup skipped the cache, so the list should too
+}
+
+// cacheContext marks ctx to skip the cache when fresh is true.
+func cacheContext(ctx context.Context, fresh bool) context.Context {
+	if fresh {
+		return cache.Fresh(ctx)
+	}
+	return ctx
 }
 
 // App is the whole program: which screen is showing and what was picked.
@@ -67,6 +77,7 @@ type App struct {
 	home    home        // the Home screen's service list
 	svc     serviceView // the Service screen
 	logs    logView     // the Logs screen
+	help    bool        // showing the keys for the current screen
 }
 
 // barStyle is the style of the top bar. The blue is a bit lighter on a light
@@ -134,23 +145,24 @@ func (a App) Profile() (awsprofile.Profile, bool) {
 // If a profile was given, it also starts looking up the account.
 func (a App) Init() tea.Cmd {
 	if a.screen == screenHome {
-		return tea.Batch(tea.RequestBackgroundColor, a.lookupCmd())
+		return tea.Batch(tea.RequestBackgroundColor, a.lookupCmd(false))
 	}
 	return tea.RequestBackgroundColor
 }
 
-// startLookup goes to Home with p and starts looking up its account.
-func (a App) startLookup(p awsprofile.Profile) (App, tea.Cmd) {
+// startLookup goes to Home with p and starts looking up its account. fresh
+// skips answers kept in the cache, for the r (refresh) key.
+func (a App) startLookup(p awsprofile.Profile, fresh bool) (App, tea.Cmd) {
 	a.profile = p
 	a.screen = screenHome
 	a.ident = identity{loading: true}
 	a.home = a.home.reset()
-	return a, a.lookupCmd()
+	return a, a.lookupCmd(fresh)
 }
 
 // lookupCmd runs the lookup in the background. The answer comes back to
 // Update as an identityMsg.
-func (a App) lookupCmd() tea.Cmd {
+func (a App) lookupCmd(fresh bool) tea.Cmd {
 	name, lookup := a.profile.Name, a.lookup
 	if lookup == nil {
 		return func() tea.Msg {
@@ -160,8 +172,8 @@ func (a App) lookupCmd() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
-		id, err := lookup(ctx, name)
-		return identityMsg{profile: name, id: id, err: err}
+		id, err := lookup(cacheContext(ctx, fresh), name)
+		return identityMsg{profile: name, id: id, err: err, fresh: fresh}
 	}
 }
 
@@ -180,7 +192,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// Logged in: now read the services.
 			if msg.err == nil {
 				a.home.loading = true
-				return a, a.home.listCmd(a.profile.Name)
+				return a, a.home.listCmd(a.profile.Name, msg.fresh)
 			}
 		}
 		return a, nil
@@ -220,6 +232,9 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.String() == "ctrl+c" {
 			return a, tea.Quit
 		}
+		if a.help || (msg.String() == "?" && a.canHelp()) {
+			return a.updateHelp(msg)
+		}
 		switch a.screen {
 		case screenPicker:
 			return a.updatePicker(msg)
@@ -252,7 +267,7 @@ func (a App) updatePicker(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return a, tea.Quit
 	case "enter":
 		if item, ok := a.picker.SelectedItem().(profileItem); ok {
-			return a.startLookup(item.profile)
+			return a.startLookup(item.profile, false)
 		}
 		return a, nil
 	}
@@ -270,6 +285,9 @@ func (a App) View() tea.View {
 
 // content is the text of the screen that is showing.
 func (a App) content() string {
+	if a.help {
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.helpBody())
+	}
 	switch a.screen {
 	case screenHome:
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.homeBody())

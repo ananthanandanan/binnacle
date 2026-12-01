@@ -382,7 +382,7 @@ func (a App) logsBody() string {
 		below = append(below, v.note)
 	}
 	keys1 := "↑↓ move · / filter · f follow on/off · r same request · [ ] range"
-	keys2 := "y copy line · c copy command · esc back · q quit"
+	keys2 := "y copy line · c copy command · esc back · ? help · q quit"
 	if v.filtering {
 		keys1, keys2 = "type to filter · enter keep filter · esc clear", ""
 	}

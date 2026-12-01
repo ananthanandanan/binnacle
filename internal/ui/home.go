@@ -38,8 +38,8 @@ type servicesMsg struct {
 func (h home) reset() home { return home{list: h.list} }
 
 // listCmd reads the services in the background. The answer comes back to
-// Update as a servicesMsg.
-func (h home) listCmd(profile string) tea.Cmd {
+// Update as a servicesMsg. fresh skips answers kept in the cache.
+func (h home) listCmd(profile string, fresh bool) tea.Cmd {
 	list := h.list
 	if list == nil {
 		return func() tea.Msg {
@@ -49,7 +49,7 @@ func (h home) listCmd(profile string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
-		snap, err := list(ctx, profile)
+		snap, err := list(cacheContext(ctx, fresh), profile)
 		return servicesMsg{profile: profile, snap: snap, err: err}
 	}
 }
@@ -117,7 +117,7 @@ func (a App) updateHome(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "r":
 		// Read everything again, for example after running aws sso login.
 		if !a.ident.loading && !h.loading {
-			return a.startLookup(a.profile)
+			return a.startLookup(a.profile, true)
 		}
 	case "/":
 		if a.ident.err == nil && !h.loading && h.err == nil {
@@ -133,7 +133,7 @@ func (a App) updateHome(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		h.cursor = max(0, rows-1)
 	case "enter":
 		if rows > 0 {
-			return a.openService(h.visible()[h.cursor])
+			return a.openService(h.visible()[h.cursor], false)
 		}
 	}
 	return a, nil
@@ -210,7 +210,7 @@ func (a App) serviceScreen() string {
 	if h.note != "" {
 		below.WriteString("\n" + h.note + "\n")
 	}
-	keys := "↑↓ move · / filter · enter open · r refresh · esc profiles · q quit"
+	keys := "↑↓ move · / filter · enter open · r refresh · esc profiles · ? help · q quit"
 	if h.filtering {
 		keys = "type to filter · enter keep filter · esc clear"
 	}

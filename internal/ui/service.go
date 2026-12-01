@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -46,16 +47,17 @@ func (a App) WithDetail(f inventory.DetailFunc) App {
 	return a
 }
 
-// openService shows the Service screen for s and starts reading it.
-func (a App) openService(s inventory.Service) (App, tea.Cmd) {
+// openService shows the Service screen for s and starts reading it. fresh
+// skips answers kept in the cache, for the r (refresh) key.
+func (a App) openService(s inventory.Service, fresh bool) (App, tea.Cmd) {
 	a.screen = screenService
 	a.svc = serviceView{describe: a.svc.describe, target: s, loading: true}
-	return a, a.detailCmd()
+	return a, a.detailCmd(fresh)
 }
 
 // detailCmd reads the service in the background. The answer comes back to
 // Update as a detailMsg.
-func (a App) detailCmd() tea.Cmd {
+func (a App) detailCmd(fresh bool) tea.Cmd {
 	profile, target, describe := a.profile.Name, a.svc.target, a.svc.describe
 	if describe == nil {
 		return func() tea.Msg {
@@ -65,7 +67,7 @@ func (a App) detailCmd() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
-		d, err := describe(ctx, profile, target)
+		d, err := describe(cacheContext(ctx, fresh), profile, target)
 		return detailMsg{profile: profile, target: target, detail: d, err: err}
 	}
 }
@@ -77,11 +79,15 @@ func (a App) loadedDetail(msg detailMsg) App {
 	a.svc.detail, a.svc.err = msg.detail, msg.err
 	a.svc.offset = 0
 	if msg.err == nil {
-		for i, s := range a.home.snap.Services {
+		// Change a copy: the old list may be kept in the cache, and is
+		// shared with it.
+		services := slices.Clone(a.home.snap.Services)
+		for i, s := range services {
 			if sameService(s, msg.target) {
-				a.home.snap.Services[i] = msg.detail.Service
+				services[i] = msg.detail.Service
 			}
 		}
+		a.home.snap.Services = services
 	}
 	return a
 }
@@ -110,7 +116,7 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		a.svc = serviceView{describe: a.svc.describe}
 	case "r":
 		if !v.loading {
-			return a.openService(v.target)
+			return a.openService(v.target, true)
 		}
 	case "l":
 		if v.loading || v.err != nil {
@@ -158,10 +164,10 @@ func (a App) serviceBody() string {
 	if v.note != "" {
 		below = append(below, "", v.note)
 	}
-	keys = "l logs · c copy commands · r refresh · esc back · q quit"
+	keys = "l logs · c copy commands · r refresh · esc back · ? help · q quit"
 	room := a.height - 1 - 2 - 1 - 1 - len(below) // top bar, padding, blank line, keys
 	if len(lines) > room {
-		keys = "↑↓ scroll · " + keys
+		keys = "↑↓ scroll · " + strings.Replace(keys, "copy commands", "copy", 1)
 		room = max(1, room-1) // keep a line for "lines x–y of n"
 	}
 	room = max(1, room)

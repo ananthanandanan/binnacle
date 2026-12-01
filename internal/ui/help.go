@@ -1,0 +1,119 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ananthanandanan/binnacle/internal/cache"
+)
+
+// helpKey is one line of the help: a key and what it does.
+type helpKey struct{ key, does string }
+
+// helpFor is the keys of each screen, in the order shown. The picker is
+// not here: its list has its own ? help.
+var helpFor = map[screen][]helpKey{
+	screenHome: {
+		{"↑ ↓  k j", "move"},
+		{"g  G", "first, last service"},
+		{"/", "filter: show only services with this text"},
+		{"enter", "open the service"},
+		{"r", "read the account and services again from AWS"},
+		{"esc", "clear the filter, or pick another profile"},
+		{"?", "show or hide this help"},
+		{"q", "quit"},
+	},
+	screenService: {
+		{"↑ ↓  k j", "scroll"},
+		{"g  G", "top, bottom"},
+		{"l", "read this service's logs"},
+		{"c", "copy the commands under \"Command behind this\""},
+		{"r", "read the service again from AWS"},
+		{"esc", "back to Home"},
+		{"?", "show or hide this help"},
+		{"q", "quit"},
+	},
+	screenLogs: {
+		{"↑ ↓  k j", "move between lines"},
+		{"pgup  pgdn", "move 10 lines"},
+		{"g  G", "oldest, newest line"},
+		{"/", "filter: show only lines with this text"},
+		{"f", fmt.Sprintf("following on or off (reads new lines every %ds)", int(pollEvery.Seconds()))},
+		{"r", "show every line of the request on the picked line"},
+		{"[  ]", "shorter or longer time range (15m, 1h, 24h)"},
+		{"y", "copy the picked line"},
+		{"c", "copy the aws logs tail command"},
+		{"esc", "clear the request, then the filter, then go back"},
+		{"?", "show or hide this help"},
+		{"q", "quit"},
+	},
+}
+
+// helpNotes are a few words under the keys, about how the screen works.
+var helpNotes = map[screen]string{
+	screenHome:    fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again.", int(cache.TTL.Seconds())),
+	screenService: fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again.", int(cache.TTL.Seconds())),
+	screenLogs:    "Log lines stay in memory and on screen only. They are never written to a file.",
+}
+
+// canHelp reports whether ? should open the help now. Not on the picker,
+// which has its own, and not while typing a filter, where ? is text.
+func (a App) canHelp() bool {
+	switch a.screen {
+	case screenHome:
+		return !a.home.filtering
+	case screenService:
+		return true
+	case screenLogs:
+		return !a.logs.filtering
+	}
+	return false
+}
+
+// updateHelp opens or closes the help. While it shows, other keys do
+// nothing, so a key pressed to close it does not also act on the screen.
+func (a App) updateHelp(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "?":
+		a.help = !a.help
+	case "esc", "q":
+		a.help = false
+	}
+	return a, nil
+}
+
+// helpBody is the help for the current screen, below the top bar.
+func (a App) helpBody() string {
+	width := max(a.width, 20) - 4 // 4 is the body padding
+	keys := helpFor[a.screen]
+	keyWidth := 0
+	for _, k := range keys {
+		keyWidth = max(keyWidth, ansi.StringWidth(k.key))
+	}
+
+	name := map[screen]string{screenHome: "Home", screenService: "the Service screen", screenLogs: "the Logs screen"}[a.screen]
+	lines := []string{boldStyle.Render("Keys on " + name), ""}
+	for _, k := range keys {
+		pad := strings.Repeat(" ", keyWidth-ansi.StringWidth(k.key))
+		lines = append(lines, a.colored(k.key, colorAccent)+pad+"   "+k.does)
+	}
+	if note := helpNotes[a.screen]; note != "" {
+		lines = append(lines, "")
+		for _, l := range strings.Split(ansi.Wordwrap(note, width, ""), "\n") {
+			lines = append(lines, hintStyle.Render(l))
+		}
+	}
+	lines = append(lines, "", hintStyle.Render("esc or ? close this help"))
+
+	var b strings.Builder
+	for i, l := range lines {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString(ansi.Truncate(l, width, "…"))
+	}
+	return b.String()
+}
