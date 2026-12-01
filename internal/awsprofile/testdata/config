@@ -1,0 +1,39 @@
+# Made-up AWS config for tests. Not a real setup.
+
+[default]
+region = us-east-1
+
+[profile acme-dev]
+sso_session = acme
+sso_account_id = 123456789012
+sso_role_name = ReadOnly
+region = eu-west-1
+
+[profile acme-prod]
+sso_start_url = https://example.awsapps.com/start
+region = eu-west-1
+s3 =
+  max_concurrent_requests = 20
+  region = should-be-ignored
+
+[profile acme-audit]
+role_arn = arn:aws:iam::123456789012:role/Audit
+source_profile = acme-keys
+
+[profile acme-tool]
+credential_process = /usr/local/bin/example-helper --profile acme
+REGION = ap-south-1
+
+[profile region-only]
+region = us-west-2
+
+[sso-session acme]
+sso_start_url = https://example.awsapps.com/start
+sso_region = eu-west-1
+
+[services local]
+s3 =
+  endpoint_url = http://localhost:4566
+
+[not-a-profile]
+region = us-east-2
