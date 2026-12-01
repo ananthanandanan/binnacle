@@ -60,6 +60,7 @@ type App struct {
 	isDark  bool // whether the terminal has a dark background
 	lookup  LookupFunc
 	ident   identity // the account of the picked profile
+	demo    bool     // showing made-up data (--demo)
 }
 
 // barStyle is the style of the top bar. The blue is a bit lighter on a light
@@ -84,6 +85,13 @@ func NewApp(profiles []awsprofile.Profile) App {
 // the account shows as unknown, so tests can never call AWS by accident.
 func (a App) WithLookup(f LookupFunc) App {
 	a.lookup = f
+	return a
+}
+
+// WithDemo marks the app as showing made-up data. The top bar then says
+// DEMO, so fake data is never taken for a real account.
+func (a App) WithDemo() App {
+	a.demo = true
 	return a
 }
 
@@ -240,9 +248,13 @@ func (a App) content() string {
 // shows profile, account, and region, so nobody reads production thinking it
 // is staging.
 func (a App) topBar() string {
-	text := "binnacle · no profile picked yet"
+	brand := "binnacle"
+	if a.demo {
+		brand = "binnacle DEMO (made-up data)"
+	}
+	text := brand + " · no profile picked yet"
 	if a.screen == screenHome {
-		text = "binnacle · profile " + a.profile.Name +
+		text = brand + " · profile " + a.profile.Name +
 			" · account " + a.accountText() + " · region " + regionText(a.profile.Region)
 	}
 	return barStyle(a.isDark).Width(max(a.width, lipgloss.Width(text)+2)).Render(text)

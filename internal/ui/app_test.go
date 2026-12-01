@@ -257,3 +257,17 @@ func TestNoLookupMeansNoAWSCall(t *testing.T) {
 		t.Errorf("want an unknown account:\n%s", a.View().Content)
 	}
 }
+
+func TestDemoSaysDemo(t *testing.T) {
+	if strings.Contains(newTestApp().View().Content, "DEMO") {
+		t.Error("a normal run must not say DEMO")
+	}
+	a := newTestApp().WithDemo()
+	if !strings.Contains(a.View().Content, "binnacle DEMO") {
+		t.Error("the picker top bar does not say DEMO")
+	}
+	a, _ = press(t, a, enter)
+	if !strings.Contains(a.View().Content, "binnacle DEMO (made-up data) · profile default") {
+		t.Errorf("the Home top bar does not say DEMO:\n%s", a.View().Content)
+	}
+}
