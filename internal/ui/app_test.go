@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"context"
+	"errors"
 	"image/color"
 	"strings"
 	"testing"
@@ -9,6 +11,7 @@ import (
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 )
 
@@ -19,15 +22,34 @@ var testProfiles = []awsprofile.Profile{
 	{Name: "acme-prod", Region: "", Kind: awsprofile.KindRole},
 }
 
-// newTestApp makes an app with an 80x24 terminal.
+// fakeLookup answers like AWS would, with a made-up account. It never calls
+// AWS.
+func fakeLookup(_ context.Context, profile string) (awsid.Identity, error) {
+	return awsid.Identity{
+		Account: "123456789012",
+		ARN:     "arn:aws:sts::123456789012:assumed-role/ReadOnly/" + profile,
+	}, nil
+}
+
+// expiredLookup answers like an expired SSO login.
+func expiredLookup(_ context.Context, profile string) (awsid.Identity, error) {
+	return awsid.Identity{}, &awsid.Error{
+		Summary: "Your SSO login has expired or is missing",
+		Fix:     "aws sso login --profile " + profile,
+		Err:     errors.New("the SSO session has expired or is invalid"),
+	}
+}
+
+// newTestApp makes an app with an 80x24 terminal and the fake lookup.
 func newTestApp() App {
-	m, _ := NewApp(testProfiles).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ := NewApp(testProfiles).WithLookup(fakeLookup).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	return m.(App)
 }
 
 // press sends keys to the app, one at a time, and returns the app and the
-// last command. Like the real runtime, it runs the list's filter commands
-// and sends the results back, because the list filters in the background.
+// last command. Like the real runtime, it runs the commands for the list's
+// filter and the account lookup and sends the results back, because both
+// happen in the background.
 func press(t *testing.T, a App, keys ...tea.KeyPressMsg) (App, tea.Cmd) {
 	t.Helper()
 	var cmd tea.Cmd
@@ -43,7 +65,8 @@ func press(t *testing.T, a App, keys ...tea.KeyPressMsg) (App, tea.Cmd) {
 	return a, cmd
 }
 
-// filterResults runs cmd and returns any list.FilterMatchesMsg it produces.
+// filterResults runs cmd and returns any list.FilterMatchesMsg or
+// identityMsg it produces.
 // Commands that wait (like the cursor blink timer) are given up on after a
 // short time, since the tests don't need them.
 func filterResults(cmd tea.Cmd) []tea.Msg {
@@ -59,7 +82,7 @@ func filterResults(cmd tea.Cmd) []tea.Msg {
 		return nil
 	}
 	switch msg := msg.(type) {
-	case list.FilterMatchesMsg:
+	case list.FilterMatchesMsg, identityMsg:
 		return []tea.Msg{msg}
 	case tea.BatchMsg:
 		var out []tea.Msg
@@ -110,7 +133,8 @@ func TestEnterPicksHighlightedProfile(t *testing.T) {
 		t.Fatalf("picked %+v (ok=%v), want acme-dev", got, ok)
 	}
 	view := a.View().Content
-	for _, want := range []string{"profile acme-dev", "region eu-west-1", "account –"} {
+	for _, want := range []string{"profile acme-dev", "region eu-west-1", "account 123456789012",
+		"Logged in as arn:aws:sts::123456789012:assumed-role/ReadOnly/acme-dev"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("home view is missing %q:\n%s", want, view)
 		}
@@ -149,13 +173,22 @@ func TestEscGoesBackToPicker(t *testing.T) {
 func TestStartWithProfile(t *testing.T) {
 	// As if run with --profile acme-prod: Home first, and esc opens the
 	// picker with acme-prod highlighted.
-	m, _ := NewAppWithProfile(testProfiles, testProfiles[2]).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	a := m.(App)
+	a := NewAppWithProfile(testProfiles, testProfiles[2]).WithLookup(fakeLookup)
+	m, _ := a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	a = m.(App)
 	if got, ok := a.Profile(); !ok || got.Name != "acme-prod" {
 		t.Fatalf("started on %+v (ok=%v), want Home with acme-prod", got, ok)
 	}
-	if !strings.Contains(a.View().Content, "profile acme-prod") {
-		t.Error("top bar does not show acme-prod")
+	if !strings.Contains(a.View().Content, "profile acme-prod · account …") {
+		t.Error("top bar does not show acme-prod with the account loading")
+	}
+	// Init starts the lookup.
+	for _, msg := range filterResults(a.Init()) {
+		m, _ = a.Update(msg)
+		a = m.(App)
+	}
+	if !strings.Contains(a.View().Content, "account 123456789012") {
+		t.Errorf("account not shown after Init:\n%s", a.View().Content)
 	}
 	a, _ = press(t, a, esc)
 	if item, ok := a.picker.SelectedItem().(profileItem); !ok || item.profile.Name != "acme-prod" {
@@ -186,5 +219,41 @@ func TestQuitKeys(t *testing.T) {
 	}
 	if _, cmd := press(t, newTestApp(), ctrlC); !isQuit(cmd) {
 		t.Error("ctrl+c should quit")
+	}
+}
+
+func TestExpiredLoginShowsFix(t *testing.T) {
+	a := newTestApp().WithLookup(expiredLookup)
+	a, _ = press(t, a, down, enter)
+	view := a.View().Content
+	for _, want := range []string{"account ?", "Your SSO login has expired", "aws sso login --profile acme-dev", "r try again"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("view is missing %q:\n%s", want, view)
+		}
+	}
+	// After logging in, r looks again.
+	a = a.WithLookup(fakeLookup)
+	a, _ = press(t, a, runes("r"))
+	if !strings.Contains(a.View().Content, "account 123456789012") {
+		t.Errorf("r did not look the account up again:\n%s", a.View().Content)
+	}
+}
+
+func TestLateAnswerForOldProfileIsIgnored(t *testing.T) {
+	// Pick acme-dev, then send an answer meant for default, as if it came
+	// back late. The top bar must not show it.
+	a, _ := press(t, newTestApp(), down, enter)
+	m, _ := a.Update(identityMsg{profile: "default", id: awsid.Identity{Account: "999999999999"}})
+	if strings.Contains(m.(App).View().Content, "999999999999") {
+		t.Error("showed the account of a profile that is not picked")
+	}
+}
+
+func TestNoLookupMeansNoAWSCall(t *testing.T) {
+	// Without WithLookup the app makes no AWS calls.
+	m, _ := NewApp(testProfiles).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	a, _ := press(t, m.(App), enter)
+	if !strings.Contains(a.View().Content, "account ?") {
+		t.Errorf("want an unknown account:\n%s", a.View().Content)
 	}
 }

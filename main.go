@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 	"github.com/ananthanandanan/binnacle/internal/ui"
 )
@@ -52,6 +53,8 @@ func run() error {
 	if ok {
 		app = ui.NewAppWithProfile(profiles, profile)
 	}
+	// The one AWS call so far: sts:GetCallerIdentity, to show the account.
+	app = app.WithLookup(awsid.Lookup)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }
