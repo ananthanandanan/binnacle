@@ -49,6 +49,21 @@ func NewApp(profiles []awsprofile.Profile) App {
 	return App{screen: screenPicker, picker: newPickerList(profiles, true), isDark: true}
 }
 
+// NewAppWithProfile starts on Home with p already picked, for when the
+// profile came from --profile or AWS_PROFILE. esc still opens the picker,
+// with p highlighted.
+func NewAppWithProfile(profiles []awsprofile.Profile, p awsprofile.Profile) App {
+	a := NewApp(profiles)
+	for i, q := range profiles {
+		if q.Name == p.Name {
+			a.picker.Select(i)
+		}
+	}
+	a.profile = p
+	a.screen = screenHome
+	return a
+}
+
 // Profile returns the picked profile, if any.
 func (a App) Profile() (awsprofile.Profile, bool) {
 	return a.profile, a.screen == screenHome

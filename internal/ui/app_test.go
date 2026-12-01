@@ -146,6 +146,23 @@ func TestEscGoesBackToPicker(t *testing.T) {
 	}
 }
 
+func TestStartWithProfile(t *testing.T) {
+	// As if run with --profile acme-prod: Home first, and esc opens the
+	// picker with acme-prod highlighted.
+	m, _ := NewAppWithProfile(testProfiles, testProfiles[2]).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	a := m.(App)
+	if got, ok := a.Profile(); !ok || got.Name != "acme-prod" {
+		t.Fatalf("started on %+v (ok=%v), want Home with acme-prod", got, ok)
+	}
+	if !strings.Contains(a.View().Content, "profile acme-prod") {
+		t.Error("top bar does not show acme-prod")
+	}
+	a, _ = press(t, a, esc)
+	if item, ok := a.picker.SelectedItem().(profileItem); !ok || item.profile.Name != "acme-prod" {
+		t.Errorf("picker highlights %+v, want acme-prod", item.profile)
+	}
+}
+
 func TestUsesWholeScreen(t *testing.T) {
 	if !newTestApp().View().AltScreen {
 		t.Error("the view should use the whole terminal (AltScreen)")

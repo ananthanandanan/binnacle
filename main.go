@@ -2,6 +2,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 
@@ -19,6 +20,18 @@ func main() {
 }
 
 func run() error {
+	profileFlag := flag.String("profile", "", "AWS profile to use (otherwise AWS_PROFILE, otherwise a picker)")
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: binnacle [--profile NAME]\n\n"+
+			"Binnacle is a read-only terminal app for looking at an AWS account.\n\n")
+		flag.PrintDefaults()
+	}
+	flag.Parse()
+	if flag.NArg() > 0 {
+		flag.Usage()
+		return fmt.Errorf("unexpected argument %q", flag.Arg(0))
+	}
+
 	profiles, err := awsprofile.Load()
 	if err != nil {
 		return fmt.Errorf("reading AWS profiles: %w", err)
@@ -30,6 +43,15 @@ func run() error {
 			"To add one, run: aws configure sso", configPath, credentialsPath)
 	}
 
-	_, err = tea.NewProgram(ui.NewApp(profiles)).Run()
+	// Order: --profile, then AWS_PROFILE, then the picker.
+	profile, ok, err := awsprofile.Choose(profiles, *profileFlag, os.Getenv("AWS_PROFILE"))
+	if err != nil {
+		return err
+	}
+	app := ui.NewApp(profiles)
+	if ok {
+		app = ui.NewAppWithProfile(profiles, profile)
+	}
+	_, err = tea.NewProgram(app).Run()
 	return err
 }
