@@ -11,11 +11,11 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials/ssocreds"
-	"github.com/aws/aws-sdk-go-v2/feature/ec2/imds"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"github.com/aws/smithy-go"
+
+	"github.com/ananthanandanan/binnacle/internal/awscfg"
 )
 
 // Identity is who a profile logs in as.
@@ -38,27 +38,20 @@ func (e *Error) Unwrap() error { return e.Err }
 // Lookup calls sts:GetCallerIdentity with the named profile. Errors are
 // always an *Error.
 func Lookup(ctx context.Context, profile string) (Identity, error) {
-	cfg, err := config.LoadDefaultConfig(ctx,
-		config.WithSharedConfigProfile(profile),
-		// STS answers in every region, so any region works when the
-		// profile has none.
-		config.WithDefaultRegion("us-east-1"),
-		// Binnacle runs on laptops, not EC2. Without this, a profile with
-		// no login would wait for the EC2 metadata service before failing.
-		config.WithEC2IMDSClientEnableState(imds.ClientDisabled),
-	)
+	cfg, err := awscfg.Load(ctx, profile)
 	if err != nil {
-		return Identity{}, explain(err, profile)
+		return Identity{}, Explain(err, profile)
 	}
 	out, err := sts.NewFromConfig(cfg).GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
 	if err != nil {
-		return Identity{}, explain(err, profile)
+		return Identity{}, Explain(err, profile)
 	}
 	return Identity{Account: aws.ToString(out.Account), ARN: aws.ToString(out.Arn)}, nil
 }
 
-// explain turns an SDK error into an *Error a person can act on.
-func explain(err error, profile string) *Error {
+// Explain turns an error from any AWS call into an *Error a person can act
+// on.
+func Explain(err error, profile string) *Error {
 	e := &Error{Err: err}
 	var apiErr smithy.APIError
 	code := ""

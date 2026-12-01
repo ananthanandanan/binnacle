@@ -1,0 +1,131 @@
+// Package inventory is the list of services a profile can see, and what in
+// that list needs attention. It is what the Home screen shows.
+//
+// The data comes from AWS (List, in aws.go) or from the demo package. Both
+// give a Snapshot, so the screen does not care which.
+package inventory
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"time"
+)
+
+// Kind is the AWS service that runs an app.
+type Kind string
+
+const (
+	KindECS       Kind = "ECS"
+	KindAppRunner Kind = "App Runner"
+)
+
+// State is how a service is doing, worst last.
+type State int
+
+const (
+	StateOK        State = iota
+	StatePaused          // stopped on purpose (App Runner pause, or ECS scaled to 0)
+	StateDeploying       // a deploy is rolling out
+	StateDegraded        // fewer tasks running than wanted
+	StateFailed          // the last deploy or create failed
+)
+
+func (s State) String() string {
+	switch s {
+	case StatePaused:
+		return "paused"
+	case StateDeploying:
+		return "deploying"
+	case StateDegraded:
+		return "degraded"
+	case StateFailed:
+		return "failed"
+	}
+	return "ok"
+}
+
+// Service is one app: an ECS service or an App Runner service.
+type Service struct {
+	Kind    Kind
+	Name    string
+	Cluster string // the ECS cluster; "" for App Runner
+	State   State
+	// Running and Desired are task counts. App Runner does not report them,
+	// so they are -1 there.
+	Running, Desired int
+	LastDeploy       time.Time // when the current version started rolling out; zero if not known
+	Version          string    // the ECS task definition, like storefront-api:42
+}
+
+// Snapshot is everything Home shows for one profile, at one time.
+type Snapshot struct {
+	Services []Service
+	// Problems are parts that could not be read, like "App Runner: not
+	// available in this region". The rest of the list is still good.
+	Problems []string
+	At       time.Time // when the data was read
+}
+
+// ListFunc reads a Snapshot for a profile. The real one is List; the demo
+// and tests use made-up ones.
+type ListFunc func(ctx context.Context, profile string) (Snapshot, error)
+
+// Sort puts services in a steady order: by cluster (App Runner last), then
+// by name.
+func Sort(services []Service) {
+	sort.SliceStable(services, func(i, j int) bool {
+		a, b := services[i], services[j]
+		if a.Kind != b.Kind {
+			return a.Kind == KindECS
+		}
+		if a.Cluster != b.Cluster {
+			return a.Cluster < b.Cluster
+		}
+		return a.Name < b.Name
+	})
+}
+
+// Alert is one line in "Needs attention".
+type Alert struct {
+	Urgent  bool   // shown with ▲; otherwise ●
+	Service string // the service it is about
+	Text    string
+}
+
+// Attention lists what needs a look, most urgent first. now is used to say
+// how long a deploy has been running.
+func Attention(services []Service, now time.Time) []Alert {
+	var urgent, info []Alert
+	for _, s := range services {
+		switch s.State {
+		case StateFailed:
+			urgent = append(urgent, Alert{true, s.Name, "last deploy failed"})
+		case StateDegraded:
+			urgent = append(urgent, Alert{true, s.Name, fmt.Sprintf("%d of %d tasks running", s.Running, s.Desired)})
+		case StateDeploying:
+			text := "deploy running"
+			if !s.LastDeploy.IsZero() {
+				text += " (" + Since(now, s.LastDeploy) + ")"
+			}
+			urgent = append(urgent, Alert{true, s.Name, text})
+		case StatePaused:
+			info = append(info, Alert{false, s.Name, "paused"})
+		}
+	}
+	return append(urgent, info...)
+}
+
+// Since says how long ago t was, in short words: "40s", "3m", "2h", "11d".
+func Since(now, t time.Time) string {
+	d := now.Sub(t)
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", max(0, int(d.Seconds())))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	}
+	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}

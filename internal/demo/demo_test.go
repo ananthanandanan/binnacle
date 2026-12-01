@@ -29,3 +29,18 @@ func TestUnknownProfile(t *testing.T) {
 		t.Error("want an error for a profile that is not in the demo")
 	}
 }
+
+func TestEveryWorkingProfileHasServices(t *testing.T) {
+	for _, p := range Profiles() {
+		snap, err := List(context.Background(), p.Name)
+		if p.Name == ExpiredProfile {
+			if err == nil {
+				t.Errorf("%s: want an error, its login has run out", p.Name)
+			}
+			continue
+		}
+		if err != nil || len(snap.Services) == 0 {
+			t.Errorf("%s: got %d services, %v", p.Name, len(snap.Services), err)
+		}
+	}
+}

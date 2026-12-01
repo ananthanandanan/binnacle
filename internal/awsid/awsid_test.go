@@ -35,7 +35,7 @@ func TestExplain(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			e := explain(tt.err, "acme-dev")
+			e := Explain(tt.err, "acme-dev")
 			if !strings.Contains(e.Summary, tt.summary) || e.Fix != tt.fix {
 				t.Errorf("got %q / %q, want summary with %q and fix %q", e.Summary, e.Fix, tt.summary, tt.fix)
 			}

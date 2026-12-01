@@ -12,6 +12,7 @@ import (
 
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
+	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
 // screen says which screen is showing.
@@ -61,6 +62,7 @@ type App struct {
 	lookup  LookupFunc
 	ident   identity // the account of the picked profile
 	demo    bool     // showing made-up data (--demo)
+	home    home     // the Home screen's service list
 }
 
 // barStyle is the style of the top bar. The blue is a bit lighter on a light
@@ -85,6 +87,14 @@ func NewApp(profiles []awsprofile.Profile) App {
 // the account shows as unknown, so tests can never call AWS by accident.
 func (a App) WithLookup(f LookupFunc) App {
 	a.lookup = f
+	return a
+}
+
+// WithList sets how the app reads the services for Home. main passes
+// inventory.List; demo mode and tests pass made-up ones. Without it, Home
+// lists nothing and makes no AWS calls.
+func (a App) WithList(f inventory.ListFunc) App {
+	a.home.list = f
 	return a
 }
 
@@ -130,6 +140,7 @@ func (a App) startLookup(p awsprofile.Profile) (App, tea.Cmd) {
 	a.profile = p
 	a.screen = screenHome
 	a.ident = identity{loading: true}
+	a.home = a.home.reset()
 	return a, a.lookupCmd()
 }
 
@@ -162,6 +173,17 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Ignore an answer for a profile that is no longer picked.
 		if a.screen == screenHome && msg.profile == a.profile.Name {
 			a.ident = identity{id: msg.id, err: msg.err}
+			// Logged in: now read the services.
+			if msg.err == nil {
+				a.home.loading = true
+				return a, a.home.listCmd(a.profile.Name)
+			}
+		}
+		return a, nil
+
+	case servicesMsg:
+		if a.screen == screenHome && msg.profile == a.profile.Name {
+			a.home = a.home.loaded(msg)
 		}
 		return a, nil
 
@@ -211,22 +233,6 @@ func (a App) updatePicker(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return a, cmd
 }
 
-func (a App) updateHome(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch msg.String() {
-	case "q":
-		return a, tea.Quit
-	case "esc":
-		a.screen = screenPicker
-		a.ident = identity{}
-	case "r":
-		// Try again, for example after running aws sso login.
-		if !a.ident.loading {
-			return a.startLookup(a.profile)
-		}
-	}
-	return a, nil
-}
-
 func (a App) View() tea.View {
 	v := tea.NewView(a.content())
 	// AltScreen uses the whole terminal and puts it back as it was on exit.
@@ -248,14 +254,27 @@ func (a App) content() string {
 // shows profile, account, and region, so nobody reads production thinking it
 // is staging.
 func (a App) topBar() string {
-	brand := "binnacle"
+	brand, short := "binnacle", "binnacle"
 	if a.demo {
-		brand = "binnacle DEMO (made-up data)"
+		brand, short = "binnacle DEMO (made-up data)", "binnacle DEMO"
 	}
-	text := brand + " · no profile picked yet"
+	// Longest first. On a narrow screen, use the first that fits, so the
+	// account and region are never cut off.
+	texts := []string{brand + " · no profile picked yet"}
 	if a.screen == screenHome {
-		text = brand + " · profile " + a.profile.Name +
-			" · account " + a.accountText() + " · region " + regionText(a.profile.Region)
+		account, region := a.accountText(), regionText(a.profile.Region)
+		texts = []string{
+			brand + " · profile " + a.profile.Name + " · account " + account + " · region " + region,
+			short + " · profile " + a.profile.Name + " · account " + account + " · region " + region,
+			short + " · " + a.profile.Name + " · " + account + " · " + region,
+		}
+	}
+	text := texts[len(texts)-1]
+	for _, t := range texts {
+		if lipgloss.Width(t)+2 <= a.width {
+			text = t
+			break
+		}
 	}
 	return barStyle(a.isDark).Width(max(a.width, lipgloss.Width(text)+2)).Render(text)
 }
@@ -269,31 +288,4 @@ func (a App) accountText() string {
 		return "?"
 	}
 	return a.ident.id.Account
-}
-
-// homeBody is the Home screen for now: who you are logged in as, or why the
-// lookup failed and how to fix it.
-func (a App) homeBody() string {
-	keys := "esc pick another profile · q quit"
-	var body string
-	switch {
-	case a.ident.loading:
-		body = "Looking up the account…"
-	case a.ident.err != nil:
-		var e *awsid.Error
-		if errors.As(a.ident.err, &e) {
-			body = boldStyle.Render(e.Summary+".") + "\n\n"
-			if e.Fix != "" {
-				body += "To fix it, run this in another terminal:\n\n    " + boldStyle.Render(e.Fix) + "\n\n"
-			}
-			body += hintStyle.Render("Details: " + e.Err.Error())
-		} else {
-			body = boldStyle.Render("Could not look up the account.") + "\n\n" + hintStyle.Render(a.ident.err.Error())
-		}
-		keys = "r try again · " + keys
-	default:
-		body = "Logged in as " + a.ident.id.ARN + "\n\n" +
-			"Home comes next. For now this only shows who you are logged in as."
-	}
-	return body + "\n\n" + hintStyle.Render(keys)
 }

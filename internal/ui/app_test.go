@@ -13,6 +13,7 @@ import (
 
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
+	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
 // Made-up profiles. Not a real setup.
@@ -40,9 +41,28 @@ func expiredLookup(_ context.Context, profile string) (awsid.Identity, error) {
 	}
 }
 
-// newTestApp makes an app with an 80x24 terminal and the fake lookup.
+// testNow is the made-up time the fake list was read.
+var testNow = time.Date(2026, 5, 4, 12, 0, 0, 0, time.UTC)
+
+// fakeList answers like inventory.List would, with made-up services. It
+// never calls AWS.
+func fakeList(_ context.Context, profile string) (inventory.Snapshot, error) {
+	ago := func(d time.Duration) time.Time { return testNow.Add(-d) }
+	return inventory.Snapshot{At: testNow, Services: []inventory.Service{
+		{Kind: inventory.KindECS, Name: "storefront-api", Cluster: profile, Running: 1, Desired: 1,
+			LastDeploy: ago(2 * time.Hour), Version: "storefront-api:55"},
+		{Kind: inventory.KindECS, Name: "ledger-api", Cluster: profile, State: inventory.StateDeploying,
+			Running: 0, Desired: 1, LastDeploy: ago(3 * time.Minute), Version: "ledger-api:18"},
+		{Kind: inventory.KindAppRunner, Name: "helpdesk-web", Running: -1, Desired: -1,
+			LastDeploy: ago(26 * time.Hour)},
+	}}, nil
+}
+
+// newTestApp makes an app with an 80x24 terminal and the fake lookup and
+// list.
 func newTestApp() App {
-	m, _ := NewApp(testProfiles).WithLookup(fakeLookup).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	m, _ := NewApp(testProfiles).WithLookup(fakeLookup).WithList(fakeList).
+		Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	return m.(App)
 }
 
@@ -57,16 +77,24 @@ func press(t *testing.T, a App, keys ...tea.KeyPressMsg) (App, tea.Cmd) {
 		var m tea.Model
 		m, cmd = a.Update(k)
 		a = m.(App)
-		for _, msg := range filterResults(cmd) {
-			m, _ = a.Update(msg)
-			a = m.(App)
-		}
+		a = settle(a, cmd)
 	}
 	return a, cmd
 }
 
-// filterResults runs cmd and returns any list.FilterMatchesMsg or
-// identityMsg it produces.
+// settle runs cmd and sends its results back to the app, and so on for the
+// commands those return, like the runtime does: the account lookup is
+// followed by the service list.
+func settle(a App, cmd tea.Cmd) App {
+	for _, msg := range filterResults(cmd) {
+		m, next := a.Update(msg)
+		a = settle(m.(App), next)
+	}
+	return a
+}
+
+// filterResults runs cmd and returns any list.FilterMatchesMsg,
+// identityMsg, or servicesMsg it produces.
 // Commands that wait (like the cursor blink timer) are given up on after a
 // short time, since the tests don't need them.
 func filterResults(cmd tea.Cmd) []tea.Msg {
@@ -82,7 +110,7 @@ func filterResults(cmd tea.Cmd) []tea.Msg {
 		return nil
 	}
 	switch msg := msg.(type) {
-	case list.FilterMatchesMsg, identityMsg:
+	case list.FilterMatchesMsg, identityMsg, servicesMsg:
 		return []tea.Msg{msg}
 	case tea.BatchMsg:
 		var out []tea.Msg
@@ -134,7 +162,7 @@ func TestEnterPicksHighlightedProfile(t *testing.T) {
 	}
 	view := a.View().Content
 	for _, want := range []string{"profile acme-dev", "region eu-west-1", "account 123456789012",
-		"Logged in as arn:aws:sts::123456789012:assumed-role/ReadOnly/acme-dev"} {
+		"logged in as arn:aws:sts::123456789012:assumed-role/ReadOnly/acme-dev"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("home view is missing %q:\n%s", want, view)
 		}
@@ -183,10 +211,7 @@ func TestStartWithProfile(t *testing.T) {
 		t.Error("top bar does not show acme-prod with the account loading")
 	}
 	// Init starts the lookup.
-	for _, msg := range filterResults(a.Init()) {
-		m, _ = a.Update(msg)
-		a = m.(App)
-	}
+	a = settle(a, a.Init())
 	if !strings.Contains(a.View().Content, "account 123456789012") {
 		t.Errorf("account not shown after Init:\n%s", a.View().Content)
 	}
@@ -267,7 +292,7 @@ func TestDemoSaysDemo(t *testing.T) {
 		t.Error("the picker top bar does not say DEMO")
 	}
 	a, _ = press(t, a, enter)
-	if !strings.Contains(a.View().Content, "binnacle DEMO (made-up data) · profile default") {
+	if !strings.Contains(a.View().Content, "binnacle DEMO · profile default") {
 		t.Errorf("the Home top bar does not say DEMO:\n%s", a.View().Content)
 	}
 }
