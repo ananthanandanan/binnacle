@@ -12,11 +12,40 @@ import (
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
 
 	"github.com/ananthanandanan/binnacle/internal/logs"
+	"github.com/ananthanandanan/binnacle/internal/settings"
 )
 
 // secretValue stands in for an environment variable or secret value. It
 // must never end up in a Detail.
 const secretValue = "do-not-keep-this-value"
+
+// secretARN is where a made-up secret comes from.
+const secretARN = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:storefront/prod-AbC123:API_KEY::"
+
+// checkSettings checks the settings made from DB_PASSWORD (hidden),
+// LOG_LEVEL (plain), and API_KEY (a secret).
+func checkSettings(t *testing.T, got []settings.Setting, container string) {
+	t.Helper()
+	byName := map[string]settings.Setting{}
+	for _, s := range got {
+		if s.Container != container {
+			t.Errorf("%s: container %q, want %q", s.Name, s.Container, container)
+		}
+		byName[s.Name] = s
+	}
+	if len(got) != 3 {
+		t.Fatalf("got %d settings, want 3: %+v", len(got), got)
+	}
+	if s := byName["DB_PASSWORD"]; s.Kind != settings.Hidden || s.Value != "" {
+		t.Errorf("DB_PASSWORD: %+v", s)
+	}
+	if s := byName["LOG_LEVEL"]; s.Kind != settings.Plain || s.Value != "info" {
+		t.Errorf("LOG_LEVEL: %+v", s)
+	}
+	if s := byName["API_KEY"]; s.Kind != settings.Secret || s.From.Name != "storefront/prod-AbC123" || s.From.Key != "API_KEY" {
+		t.Errorf("API_KEY: %+v", s)
+	}
+}
 
 func TestFromECSDeploysAndEvents(t *testing.T) {
 	newer := now.Add(-time.Minute)
@@ -67,8 +96,12 @@ func TestFromTaskDefinition(t *testing.T) {
 				Name:         aws.String("app"),
 				Image:        aws.String("123456789012.dkr.ecr.eu-west-1.amazonaws.com/storefront-api:1.4.2"),
 				PortMappings: []ecstypes.PortMapping{{ContainerPort: aws.Int32(8080)}},
-				Environment:  []ecstypes.KeyValuePair{{Name: aws.String("DB_PASSWORD"), Value: aws.String(secretValue)}},
-				Secrets:      []ecstypes.Secret{{Name: aws.String("API_KEY"), ValueFrom: aws.String(secretValue)}},
+				Environment: []ecstypes.KeyValuePair{
+					{Name: aws.String("DB_PASSWORD"), Value: aws.String(secretValue)},
+					{Name: aws.String("LOG_LEVEL"), Value: aws.String("info")},
+				},
+				Secrets:          []ecstypes.Secret{{Name: aws.String("API_KEY"), ValueFrom: aws.String(secretARN)}},
+				EnvironmentFiles: []ecstypes.EnvironmentFile{{Type: ecstypes.EnvironmentFileTypeS3, Value: aws.String("arn:aws:s3:::acme-config/storefront.env")}},
 			},
 			{
 				Name:      aws.String("log-router"),
@@ -84,7 +117,10 @@ func TestFromTaskDefinition(t *testing.T) {
 			{Name: "app", Image: "123456789012.dkr.ecr.eu-west-1.amazonaws.com/storefront-api:1.4.2", Essential: true, Ports: []int{8080}},
 			{Name: "log-router", Image: "public.ecr.aws/aws-observability/aws-for-fluent-bit:stable"},
 		},
+		EnvFiles: 1,
 	}
+	checkSettings(t, d.Settings, "app")
+	d.Settings = nil
 	if !reflect.DeepEqual(d, want) {
 		t.Errorf("got  %+v\nwant %+v", d, want)
 	}
@@ -109,8 +145,8 @@ func TestFromAppRunnerService(t *testing.T) {
 		SourceConfiguration: &artypes.SourceConfiguration{ImageRepository: &artypes.ImageRepository{
 			ImageIdentifier: aws.String("123456789012.dkr.ecr.eu-west-1.amazonaws.com/storefront-web:2.0.1"),
 			ImageConfiguration: &artypes.ImageConfiguration{
-				RuntimeEnvironmentVariables: map[string]string{"DB_PASSWORD": secretValue},
-				RuntimeEnvironmentSecrets:   map[string]string{"API_KEY": secretValue},
+				RuntimeEnvironmentVariables: map[string]string{"LOG_LEVEL": "info", "DB_PASSWORD": secretValue},
+				RuntimeEnvironmentSecrets:   map[string]string{"API_KEY": secretARN},
 			},
 		}},
 	})
@@ -121,6 +157,7 @@ func TestFromAppRunnerService(t *testing.T) {
 		d.HealthCheck != "HTTP /health" || !strings.HasSuffix(d.Source, "storefront-web:2.0.1") {
 		t.Errorf("detail: %+v", d)
 	}
+	checkSettings(t, d.Settings, "")
 	if strings.Contains(fmt.Sprintf("%#v", d), secretValue) {
 		t.Error("an environment or secret value was kept")
 	}

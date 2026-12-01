@@ -94,7 +94,8 @@ func settle(a App, cmd tea.Cmd) App {
 }
 
 // filterResults runs cmd and returns any list.FilterMatchesMsg,
-// identityMsg, servicesMsg, detailMsg, or logsMsg it produces.
+// identityMsg, servicesMsg, detailMsg, logsMsg, pickListMsg, or rightMsg it
+// produces.
 // Commands that wait (like the cursor blink timer) are given up on after a
 // short time, since the tests don't need them.
 func filterResults(cmd tea.Cmd) []tea.Msg {
@@ -110,7 +111,7 @@ func filterResults(cmd tea.Cmd) []tea.Msg {
 		return nil
 	}
 	switch msg := msg.(type) {
-	case list.FilterMatchesMsg, identityMsg, servicesMsg, detailMsg, logsMsg:
+	case list.FilterMatchesMsg, identityMsg, servicesMsg, detailMsg, logsMsg, pickListMsg, rightMsg:
 		return []tea.Msg{msg}
 	case tea.BatchMsg:
 		var out []tea.Msg

@@ -3,6 +3,8 @@ package inventory
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,12 +17,14 @@ import (
 
 	"github.com/ananthanandanan/binnacle/internal/awscfg"
 	"github.com/ananthanandanan/binnacle/internal/logs"
+	"github.com/ananthanandanan/binnacle/internal/settings"
 )
 
 // Detail is everything the Service screen shows about one service.
 //
-// It never holds environment variable or secret values. The AWS answers
-// carry them, but they are dropped here and never kept.
+// It never holds a value that may be secret. Settings keep plain values
+// that do not look secret, a fingerprint of the ones that do, and only where
+// each secret comes from (see package settings).
 type Detail struct {
 	Service Service // read again, so the state, deploys, and events are fresh
 
@@ -39,6 +43,12 @@ type Detail struct {
 	// Logs are where the service writes its logs; empty if Binnacle cannot
 	// tell.
 	Logs []logs.Source
+
+	// Settings are the environment variables and secrets of each container.
+	Settings []settings.Setting
+	// EnvFiles counts env files loaded from S3. Binnacle does not read
+	// them, so their settings are not in Settings.
+	EnvFiles int
 
 	At time.Time // when the data was read
 }
@@ -98,8 +108,8 @@ func describeECS(ctx context.Context, client *ecs.Client, s Service) (Detail, er
 	return d, nil
 }
 
-// fromTaskDefinition copies the size, roles, and containers into d. It reads
-// no environment variables or secrets.
+// fromTaskDefinition copies the size, roles, containers, and settings into
+// d. Secret values are not in a task definition, only where they come from.
 func fromTaskDefinition(d *Detail, td ecstypes.TaskDefinition) {
 	d.CPU = cpuText(aws.ToString(td.Cpu))
 	d.Memory = memoryText(aws.ToString(td.Memory))
@@ -118,6 +128,13 @@ func fromTaskDefinition(d *Detail, td ecstypes.TaskDefinition) {
 			}
 		}
 		d.Containers = append(d.Containers, ctr)
+		for _, e := range c.Environment {
+			d.Settings = append(d.Settings, settings.FromPlain(ctr.Name, aws.ToString(e.Name), aws.ToString(e.Value)))
+		}
+		for _, e := range c.Secrets {
+			d.Settings = append(d.Settings, settings.FromSecret(ctr.Name, aws.ToString(e.Name), aws.ToString(e.ValueFrom)))
+		}
+		d.EnvFiles += len(c.EnvironmentFiles)
 		if lc := c.LogConfiguration; lc != nil {
 			d.Logs = append(d.Logs, logSource(ctr.Name, string(lc.LogDriver), lc.Options))
 		}
@@ -162,7 +179,7 @@ func describeAppRunner(ctx context.Context, client *apprunner.Client, s Service)
 }
 
 // fromAppRunnerService turns a described App Runner service into a Detail.
-// It reads no environment variables or secrets.
+// Secret values are not in the answer, only where they come from.
 func fromAppRunnerService(s artypes.Service) Detail {
 	d := Detail{
 		Service: fromAppRunner(artypes.ServiceSummary{
@@ -189,14 +206,34 @@ func fromAppRunnerService(s artypes.Service) Detail {
 		switch {
 		case sc.ImageRepository != nil:
 			d.Source = aws.ToString(sc.ImageRepository.ImageIdentifier)
+			if ic := sc.ImageRepository.ImageConfiguration; ic != nil {
+				d.Settings = appRunnerSettings(ic.RuntimeEnvironmentVariables, ic.RuntimeEnvironmentSecrets)
+			}
 		case sc.CodeRepository != nil:
 			d.Source = aws.ToString(sc.CodeRepository.RepositoryUrl)
 			if v := sc.CodeRepository.SourceCodeVersion; v != nil {
 				d.Source += " (" + aws.ToString(v.Value) + ")"
 			}
+			if cc := sc.CodeRepository.CodeConfiguration; cc != nil && cc.CodeConfigurationValues != nil {
+				v := cc.CodeConfigurationValues
+				d.Settings = appRunnerSettings(v.RuntimeEnvironmentVariables, v.RuntimeEnvironmentSecrets)
+			}
 		}
 	}
 	return d
+}
+
+// appRunnerSettings turns App Runner's variables and secrets into
+// settings, sorted by name since maps have no order.
+func appRunnerSettings(vars, secrets map[string]string) []settings.Setting {
+	var out []settings.Setting
+	for _, name := range slices.Sorted(maps.Keys(vars)) {
+		out = append(out, settings.FromPlain("", name, vars[name]))
+	}
+	for _, name := range slices.Sorted(maps.Keys(secrets)) {
+		out = append(out, settings.FromSecret("", name, secrets[name]))
+	}
+	return out
 }
 
 // appRunnerLogGroup is the log group App Runner writes the app's own lines

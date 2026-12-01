@@ -30,9 +30,30 @@ var helpFor = map[screen][]helpKey{
 		{"↑ ↓  k j", "scroll"},
 		{"g  G", "top, bottom"},
 		{"l", "read this service's logs"},
+		{"d", "compare its settings with another service"},
 		{"c", "copy the commands under \"Command behind this\""},
 		{"r", "read the service again from AWS"},
 		{"esc", "back to Home"},
+		{"?", "show or hide this help"},
+		{"q", "quit"},
+	},
+	screenPick: {
+		{"↑ ↓  k j", "move"},
+		{"tab", "show the services of the next profile"},
+		{"/", "filter: show only services with this text"},
+		{"enter", "compare with this service"},
+		{"esc", "clear the filter, or go back"},
+		{"?", "show or hide this help"},
+		{"q", "quit"},
+	},
+	screenDiff: {
+		{"↑ ↓  k j", "move between settings"},
+		{"g  G", "first, last setting"},
+		{"h", "hide or show settings that are the same"},
+		{"p", "pick another service to compare with"},
+		{"c", "copy the commands that read both services"},
+		{"r", "read the right side again from AWS"},
+		{"esc", "back to the Service screen"},
 		{"?", "show or hide this help"},
 		{"q", "quit"},
 	},
@@ -57,6 +78,8 @@ var helpNotes = map[screen]string{
 	screenHome:    fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again.", int(cache.TTL.Seconds())),
 	screenService: fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again.", int(cache.TTL.Seconds())),
 	screenLogs:    "Log lines stay in memory and on screen only. They are never written to a file.",
+	screenPick:    "Compare with a service in any profile, for example staging with production.",
+	screenDiff:    "Secret values are never read. For secrets, Binnacle compares where the value is stored, not the value itself: \"other secret\" means two different secrets, which may still hold the same value. Plain text that looks secret shows only a fingerprint, made with a key that changes every run.",
 }
 
 // canHelp reports whether ? should open the help now. Not on the picker,
@@ -69,6 +92,10 @@ func (a App) canHelp() bool {
 		return true
 	case screenLogs:
 		return !a.logs.filtering
+	case screenPick:
+		return !a.diff.filtering
+	case screenDiff:
+		return true
 	}
 	return false
 }
@@ -94,7 +121,8 @@ func (a App) helpBody() string {
 		keyWidth = max(keyWidth, ansi.StringWidth(k.key))
 	}
 
-	name := map[screen]string{screenHome: "Home", screenService: "the Service screen", screenLogs: "the Logs screen"}[a.screen]
+	name := map[screen]string{screenHome: "Home", screenService: "the Service screen", screenLogs: "the Logs screen",
+		screenPick: "the pick screen", screenDiff: "the Settings diff"}[a.screen]
 	lines := []string{boldStyle.Render("Keys on " + name), ""}
 	for _, k := range keys {
 		pad := strings.Repeat(" ", keyWidth-ansi.StringWidth(k.key))

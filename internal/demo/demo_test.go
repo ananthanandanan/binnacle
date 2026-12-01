@@ -10,6 +10,7 @@ import (
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/logs"
+	"github.com/ananthanandanan/binnacle/internal/settings"
 )
 
 func TestEveryProfileAnswers(t *testing.T) {
@@ -108,5 +109,54 @@ func TestLogs(t *testing.T) {
 	}
 	if _, err := Logs(context.Background(), "nobody", q); err == nil {
 		t.Error("want an error for an unknown profile")
+	}
+}
+
+// TestDemoSettingsShowEachCase checks that the demo has each case the
+// Settings diff points out.
+func TestDemoSettingsShowEachCase(t *testing.T) {
+	ctx := context.Background()
+	detail := func(profile, name string) inventory.Detail {
+		t.Helper()
+		snap, _ := List(ctx, profile)
+		for _, s := range snap.Services {
+			if s.Name == name {
+				d, err := Detail(ctx, profile, s)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return d
+			}
+		}
+		t.Fatalf("no %s in %s", name, profile)
+		return inventory.Detail{}
+	}
+	rows := func(left, right inventory.Detail) map[string]settings.Row {
+		out := map[string]settings.Row{}
+		for _, r := range settings.Compare(left.Settings, right.Settings) {
+			out[r.Name] = r
+		}
+		return out
+	}
+
+	prod := detail("acme-prod", "storefront-api")
+	got := rows(detail("acme-staging", "storefront-api"), prod)
+	if r := got["MAPS_API_KEY"]; r.Note != "same secret in both" {
+		t.Errorf("MAPS_API_KEY: %+v", r)
+	}
+	if r := got["WEBHOOK_SECRET"]; r.Note != "same value in both" {
+		t.Errorf("WEBHOOK_SECRET: %+v", r)
+	}
+	if r := got["DEBUG_TOOLBAR"]; r.Result != settings.LeftOnly {
+		t.Errorf("DEBUG_TOOLBAR: %+v", r)
+	}
+
+	ledgerProd := detail("acme-prod", "ledger-api")
+	got = rows(detail("acme-dev", "ledger-api"), ledgerProd)
+	if r := got["LEDGER_SIGNING_KEY"]; !r.Warn || r.Result != settings.Different {
+		t.Errorf("LEDGER_SIGNING_KEY: %+v", r)
+	}
+	if ledgerProd.EnvFiles != 1 {
+		t.Errorf("prod ledger-api should have an env file, has %d", ledgerProd.EnvFiles)
 	}
 }

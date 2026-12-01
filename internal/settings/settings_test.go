@@ -1,0 +1,173 @@
+package settings
+
+import (
+	"strings"
+	"testing"
+)
+
+// All names, accounts, and values here are made up.
+
+func TestFromPlainHidesSecrets(t *testing.T) {
+	for _, tc := range []struct {
+		name, value string
+		hidden      bool
+	}{
+		{"LOG_LEVEL", "info", false},
+		{"FEATURE_FLAGS", "new-checkout", false},
+		{"MAPS_API_KEY", "abc123", true},
+		{"apiKey", "abc123", true},
+		{"DB_PASSWORD", "hunter2", true},
+		{"STRIPE_TOKEN", "x", true},
+		{"SENTRY_DSN", "https://abc@sentry.example.com/1", true},
+		{"PRIVATE_KEY_PEM", "x", true},
+		{"SOME_SETTING", "AKIAABCDEFGHIJKLMNOP", true},
+		{"SOME_SETTING", "-----BEGIN RSA PRIVATE KEY-----", true},
+		{"SOME_SETTING", "sk_live_abc", true},
+		{"SESSION", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.x", true},
+	} {
+		s := FromPlain("app", tc.name, tc.value)
+		if (s.Kind == Hidden) != tc.hidden {
+			t.Errorf("%s=%s: hidden=%v, want %v", tc.name, tc.value, s.Kind == Hidden, tc.hidden)
+		}
+		if tc.hidden && s.Value != "" {
+			t.Errorf("%s: kept the value of a hidden setting", tc.name)
+		}
+		if s.FP == "" || strings.Contains(s.FP, tc.value) {
+			t.Errorf("%s: bad fingerprint %q", tc.name, s.FP)
+		}
+	}
+}
+
+func TestURLPasswordHidden(t *testing.T) {
+	s := FromPlain("app", "DATABASE_URL", "postgres://app:hunter2@db.internal:5432/shop")
+	if strings.Contains(s.Value, "hunter2") || s.Value != "postgres://app:•••@db.internal:5432/shop" {
+		t.Errorf("got %q", s.Value)
+	}
+	if s := FromPlain("app", "HELPDESK_URL", "https://helpdesk.example.com/x"); s.Value != "https://helpdesk.example.com/x" {
+		t.Errorf("a URL without a password changed: %q", s.Value)
+	}
+	if s := FromPlain("app", "BROKEN_URL", "redis://:p@ss word@%zz"); strings.Contains(s.Value, "p@ss") {
+		t.Errorf("a URL that does not parse kept its password: %q", s.Value)
+	}
+}
+
+func TestFingerprint(t *testing.T) {
+	if Fingerprint("a") != Fingerprint("a") || Fingerprint("a") == Fingerprint("b") {
+		t.Error("fingerprints should match for the same value only")
+	}
+	if len(Short(Fingerprint("a"))) != 4 {
+		t.Error("short fingerprint should be 4 characters")
+	}
+}
+
+func TestParseRef(t *testing.T) {
+	for in, want := range map[string]Ref{
+		"arn:aws:secretsmanager:eu-west-1:123456789012:secret:storefront/prod-AbC123:MAPS_API_KEY::": {
+			"Secrets Manager", "eu-west-1", "123456789012", "storefront/prod-AbC123", "MAPS_API_KEY"},
+		"arn:aws:secretsmanager:eu-west-1:123456789012:secret:storefront/prod": {
+			"Secrets Manager", "eu-west-1", "123456789012", "storefront/prod", ""},
+		"arn:aws:ssm:eu-west-1:123456789012:parameter/storefront/prod/db-host": {
+			"Parameter Store", "eu-west-1", "123456789012", "/storefront/prod/db-host", ""},
+		"/storefront/prod/db-host": {"Parameter Store", "", "", "/storefront/prod/db-host", ""},
+	} {
+		if got := ParseRef(in); got != want {
+			t.Errorf("ParseRef(%q)\n got %+v\nwant %+v", in, got, want)
+		}
+	}
+}
+
+func TestShortName(t *testing.T) {
+	for in, want := range map[string]string{
+		"arn:aws:secretsmanager:eu-west-1:1:secret:storefront/prod-AbC123:K::": "storefront/prod",
+		"arn:aws:secretsmanager:eu-west-1:1:secret:storefront/prod:K::":        "storefront/prod",
+		"/storefront/prod/db-host": "/storefront/prod/db-host",
+	} {
+		if got := ParseRef(in).ShortName(); got != want {
+			t.Errorf("%s: got %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSameRef(t *testing.T) {
+	full := ParseRef("arn:aws:secretsmanager:eu-west-1:123456789012:secret:storefront/prod-AbC123:MAPS_API_KEY::")
+	partial := ParseRef("arn:aws:secretsmanager:eu-west-1:123456789012:secret:storefront/prod:MAPS_API_KEY::")
+	if !SameRef(full, partial) {
+		t.Error("a full and a partial ARN of one secret should match")
+	}
+	other := ParseRef("arn:aws:secretsmanager:eu-west-1:123456789012:secret:storefront/staging-XyZ789:MAPS_API_KEY::")
+	if SameRef(full, other) {
+		t.Error("different secrets matched")
+	}
+	otherKey := ParseRef("arn:aws:secretsmanager:eu-west-1:123456789012:secret:storefront/prod-AbC123:OTHER_KEY::")
+	if SameRef(full, otherKey) {
+		t.Error("different keys of one secret matched")
+	}
+	otherAccount := ParseRef("arn:aws:secretsmanager:eu-west-1:234567890123:secret:storefront/prod-AbC123:MAPS_API_KEY::")
+	if SameRef(full, otherAccount) {
+		t.Error("secrets in different accounts matched")
+	}
+	// "db-secret" must not be read as "db" plus a 6-character suffix.
+	if SameRef(ParseRef("arn:aws:secretsmanager:eu-west-1:1:secret:db"), ParseRef("arn:aws:secretsmanager:eu-west-1:1:secret:db-secret")) {
+		// Both are partial names; this is the one case that can't be told
+		// apart. It is accepted: AWS itself warns against such names.
+		t.Log("db and db-secret match; accepted")
+	}
+}
+
+func TestCompare(t *testing.T) {
+	prodKey := "arn:aws:secretsmanager:eu-west-1:345678901234:secret:storefront/prod-AbC123:MAPS_API_KEY::"
+	stagingKey := "arn:aws:secretsmanager:eu-west-1:234567890123:secret:storefront/staging-XyZ789:FIELD_KEY::"
+	left := []Setting{
+		FromPlain("app", "LOG_LEVEL", "info"),
+		FromPlain("app", "NOTIFICATIONS_ENABLED", "true"),
+		FromSecret("app", "MAPS_API_KEY", prodKey),
+		FromSecret("app", "FIELD_KEY", "arn:aws:secretsmanager:eu-west-1:345678901234:secret:storefront/prod-AbC123:FIELD_KEY::"),
+		FromPlain("app", "WEBHOOK_SECRET", "s3cret"),
+		FromPlain("app", "SMS_PROVIDER", "acme-sms"),
+	}
+	right := []Setting{
+		FromPlain("web", "LOG_LEVEL", "info"),
+		FromPlain("web", "NOTIFICATIONS_ENABLED", "false"),
+		FromSecret("web", "MAPS_API_KEY", prodKey),
+		FromSecret("web", "FIELD_KEY", stagingKey),
+		FromPlain("web", "WEBHOOK_SECRET", "s3cret"),
+		FromPlain("web", "LEDGER_URL", "https://ledger.example.com"),
+	}
+	rows := Compare(left, right)
+	got := map[string]Row{}
+	for _, r := range rows {
+		got[r.Name] = r
+	}
+	check := func(name string, res Result, warn bool, note string) {
+		t.Helper()
+		r, ok := got[name]
+		if !ok {
+			t.Fatalf("no row %q in %+v", name, rows)
+		}
+		if r.Result != res || r.Warn != warn || r.Note != note {
+			t.Errorf("%s: got %v warn=%v %q; want %v warn=%v %q", name, r.Result, r.Warn, r.Note, res, warn, note)
+		}
+	}
+	check("LOG_LEVEL", Same, false, "")
+	check("NOTIFICATIONS_ENABLED", Different, false, "")
+	check("MAPS_API_KEY", Same, true, "same secret in both")
+	check("FIELD_KEY", Different, false, "different secrets. Their values are not read, so they may still match.")
+	check("WEBHOOK_SECRET", Same, true, "same value in both")
+	check("SMS_PROVIDER", LeftOnly, false, "")
+	check("LEDGER_URL", RightOnly, false, "")
+	if !rows[0].Warn || !rows[1].Warn || rows[2].Warn {
+		t.Errorf("rows that need a look should come first: %v %v %v", rows[0].Name, rows[1].Name, rows[2].Name)
+	}
+	if c := Count(rows); c != (Counts{Same: 3, Different: 2, OneSide: 2}) {
+		t.Errorf("counts %+v", c)
+	}
+}
+
+func TestCompareByContainer(t *testing.T) {
+	left := []Setting{FromPlain("app", "PORT", "8080"), FromPlain("worker", "PORT", "9090")}
+	right := []Setting{FromPlain("app", "PORT", "8080")}
+	rows := Compare(left, right)
+	if len(rows) != 2 || rows[0].Name != "app › PORT" || rows[0].Result != Same || rows[1].Result != LeftOnly {
+		t.Errorf("got %+v", rows)
+	}
+}

@@ -24,6 +24,8 @@ const (
 	screenHome
 	screenService
 	screenLogs
+	screenPick // pick the service to compare settings with
+	screenDiff // the Settings diff
 )
 
 var (
@@ -77,6 +79,7 @@ type App struct {
 	home    home        // the Home screen's service list
 	svc     serviceView // the Service screen
 	logs    logView     // the Logs screen
+	diff    diffView    // the pick and Settings diff screens
 	help    bool        // showing the keys for the current screen
 }
 
@@ -217,6 +220,18 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case pickListMsg:
+		if a.screen == screenPick && msg.profile == a.diff.profile {
+			a = a.loadedPick(msg)
+		}
+		return a, nil
+
+	case rightMsg:
+		if a.screen == screenDiff && msg.profile == a.diff.rightFrom && sameService(msg.target, a.diff.right) {
+			a = a.loadedRight(msg)
+		}
+		return a, nil
+
 	case logTickMsg:
 		if a.screen == screenLogs && msg.gen == a.logs.gen && a.logs.follow {
 			return a, a.poll()
@@ -244,6 +259,10 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a.updateService(msg)
 		case screenLogs:
 			return a.updateLogs(msg)
+		case screenPick:
+			return a.updatePick(msg)
+		case screenDiff:
+			return a.updateDiff(msg)
 		}
 	}
 
@@ -295,6 +314,10 @@ func (a App) content() string {
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.serviceBody())
 	case screenLogs:
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.logsBody())
+	case screenPick:
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.pickBody())
+	case screenDiff:
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.diffBody())
 	default:
 		return a.topBar() + "\n" + a.picker.View()
 	}

@@ -127,6 +127,11 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			break
 		}
 		return a.openLogs(0)
+	case "d":
+		if v.loading || v.err != nil {
+			break
+		}
+		return a.openPick()
 	case "c":
 		cmds := a.commands()
 		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
@@ -164,7 +169,7 @@ func (a App) serviceBody() string {
 	if v.note != "" {
 		below = append(below, "", v.note)
 	}
-	keys = "l logs · c copy commands · r refresh · esc back · ? help · q quit"
+	keys = "l logs · d diff settings · c copy commands · r refresh · esc back · ? help · q quit"
 	room := a.height - 1 - 2 - 1 - 1 - len(below) // top bar, padding, blank line, keys
 	if len(lines) > room {
 		keys = "↑↓ scroll · " + strings.Replace(keys, "copy commands", "copy", 1)
