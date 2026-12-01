@@ -22,6 +22,7 @@ const (
 	screenPicker screen = iota
 	screenHome
 	screenService
+	screenLogs
 )
 
 var (
@@ -65,6 +66,7 @@ type App struct {
 	demo    bool        // showing made-up data (--demo)
 	home    home        // the Home screen's service list
 	svc     serviceView // the Service screen
+	logs    logView     // the Logs screen
 }
 
 // barStyle is the style of the top bar. The blue is a bit lighter on a light
@@ -196,6 +198,19 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case logsMsg:
+		// Ignore an answer for logs that are no longer open.
+		if a.screen == screenLogs && msg.gen == a.logs.gen {
+			return a.loadedLogs(msg)
+		}
+		return a, nil
+
+	case logTickMsg:
+		if a.screen == screenLogs && msg.gen == a.logs.gen && a.logs.follow {
+			return a, a.poll()
+		}
+		return a, nil
+
 	case tea.BackgroundColorMsg:
 		a.isDark = msg.IsDark()
 		setPickerColors(&a.picker, a.isDark)
@@ -212,6 +227,8 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a.updateHome(msg)
 		case screenService:
 			return a.updateService(msg)
+		case screenLogs:
+			return a.updateLogs(msg)
 		}
 	}
 
@@ -258,6 +275,8 @@ func (a App) content() string {
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.homeBody())
 	case screenService:
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.serviceBody())
+	case screenLogs:
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.logsBody())
 	default:
 		return a.topBar() + "\n" + a.picker.View()
 	}

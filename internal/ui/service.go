@@ -112,6 +112,15 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if !v.loading {
 			return a.openService(v.target)
 		}
+	case "l":
+		if v.loading || v.err != nil {
+			break
+		}
+		if len(v.detail.Logs) == 0 {
+			v.note = "Binnacle cannot tell where this service writes its logs."
+			break
+		}
+		return a.openLogs(0)
 	case "c":
 		cmds := a.commands()
 		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
@@ -149,7 +158,7 @@ func (a App) serviceBody() string {
 	if v.note != "" {
 		below = append(below, "", v.note)
 	}
-	keys = "c copy commands · r refresh · esc back · q quit"
+	keys = "l logs · c copy commands · r refresh · esc back · q quit"
 	room := a.height - 1 - 2 - 1 - 1 - len(below) // top bar, padding, blank line, keys
 	if len(lines) > room {
 		keys = "↑↓ scroll · " + keys
@@ -258,6 +267,21 @@ func (a App) serviceLines(width int) []string {
 			msg[0] = "  " + hintStyle.Render(when) + "  " + strings.TrimLeft(msg[0], " ")
 			add(msg...)
 		}
+	}
+
+	section("Logs")
+	if len(d.Logs) == 0 {
+		add(hintStyle.Render("  Binnacle cannot tell where this service writes its logs."))
+	}
+	for _, l := range d.Logs {
+		where := "  " + l.Group
+		if l.Container != "" {
+			where += hintStyle.Render("  (container " + l.Container + ")")
+		}
+		add(where)
+	}
+	if len(d.Logs) > 0 {
+		add(hintStyle.Render("  Press l to read them."))
 	}
 
 	section("Command behind this")

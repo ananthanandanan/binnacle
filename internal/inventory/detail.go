@@ -14,6 +14,7 @@ import (
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
 
 	"github.com/ananthanandanan/binnacle/internal/awscfg"
+	"github.com/ananthanandanan/binnacle/internal/logs"
 )
 
 // Detail is everything the Service screen shows about one service.
@@ -34,6 +35,10 @@ type Detail struct {
 	HealthCheck  string // like "HTTP /health"
 	Source       string // the image, or the code repository
 	InstanceRole string // the role the app uses while it runs; "" if none
+
+	// Logs are where the service writes its logs; empty if Binnacle cannot
+	// tell.
+	Logs []logs.Source
 
 	At time.Time // when the data was read
 }
@@ -113,7 +118,33 @@ func fromTaskDefinition(d *Detail, td ecstypes.TaskDefinition) {
 			}
 		}
 		d.Containers = append(d.Containers, ctr)
+		if lc := c.LogConfiguration; lc != nil {
+			d.Logs = append(d.Logs, logSource(ctr.Name, string(lc.LogDriver), lc.Options))
+		}
 	}
+	d.Logs = logs.Sources(d.Logs)
+}
+
+// logSource reads where a container sends its logs from its log settings.
+// The awslogs driver names streams "prefix/container/task-id". FireLens
+// (Fluent Bit) to CloudWatch uses its own option names. Other drivers send
+// logs outside CloudWatch, so they give an empty Source.
+func logSource(container, driver string, opts map[string]string) logs.Source {
+	switch driver {
+	case "awslogs":
+		s := logs.Source{Group: opts["awslogs-group"], Region: opts["awslogs-region"], Container: container}
+		if p := opts["awslogs-stream-prefix"]; p != "" {
+			s.StreamPrefix = p + "/" + container + "/"
+		}
+		return s
+	case "awsfirelens":
+		if !strings.Contains(opts["Name"], "cloudwatch") {
+			return logs.Source{}
+		}
+		return logs.Source{Group: opts["log_group_name"], StreamPrefix: opts["log_stream_prefix"],
+			Region: opts["region"], Container: container}
+	}
+	return logs.Source{}
 }
 
 func describeAppRunner(ctx context.Context, client *apprunner.Client, s Service) (Detail, error) {
@@ -166,6 +197,18 @@ func fromAppRunnerService(s artypes.Service) Detail {
 		}
 	}
 	return d
+}
+
+// appRunnerLogGroup is the log group App Runner writes the app's own lines
+// to: /aws/apprunner/<name>/<service-id>/application, from the service ARN
+// arn:aws:apprunner:<region>:<account>:service/<name>/<service-id>.
+func appRunnerLogGroup(arn string) string {
+	_, path, ok := strings.Cut(arn, ":service/")
+	name, id, ok2 := strings.Cut(path, "/")
+	if !ok || !ok2 || name == "" || id == "" {
+		return ""
+	}
+	return "/aws/apprunner/" + name + "/" + id + "/application"
 }
 
 // cpuText says CPU units in vCPU: "512" is "0.5 vCPU". AWS sometimes

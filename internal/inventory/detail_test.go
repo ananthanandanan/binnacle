@@ -10,6 +10,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	artypes "github.com/aws/aws-sdk-go-v2/service/apprunner/types"
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
+
+	"github.com/ananthanandanan/binnacle/internal/logs"
 )
 
 // secretValue stands in for an environment variable or secret value. It
@@ -164,5 +166,43 @@ func TestCommands(t *testing.T) {
 	want = []string{"aws apprunner describe-service --service-arn " + ar.ARN + " --profile acme-dev --region us-east-1"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("App Runner: got %q", got)
+	}
+}
+
+func TestLogSources(t *testing.T) {
+	var d Detail
+	fromTaskDefinition(&d, ecstypes.TaskDefinition{ContainerDefinitions: []ecstypes.ContainerDefinition{
+		{Name: aws.String("app"), LogConfiguration: &ecstypes.LogConfiguration{
+			LogDriver: ecstypes.LogDriverAwslogs,
+			Options:   map[string]string{"awslogs-group": "/ecs/storefront-api", "awslogs-stream-prefix": "ecs", "awslogs-region": "eu-west-1"},
+		}},
+		{Name: aws.String("worker"), LogConfiguration: &ecstypes.LogConfiguration{
+			LogDriver: ecstypes.LogDriverAwsfirelens,
+			Options:   map[string]string{"Name": "cloudwatch_logs", "log_group_name": "/ecs/storefront-worker", "log_stream_prefix": "worker-"},
+		}},
+		{Name: aws.String("sidecar"), LogConfiguration: &ecstypes.LogConfiguration{
+			LogDriver: ecstypes.LogDriverAwsfirelens,
+			Options:   map[string]string{"Name": "datadog"},
+		}},
+		{Name: aws.String("no-logs")},
+	}})
+	want := []logs.Source{
+		{Group: "/ecs/storefront-api", StreamPrefix: "ecs/app/", Region: "eu-west-1", Container: "app"},
+		{Group: "/ecs/storefront-worker", StreamPrefix: "worker-", Container: "worker"},
+	}
+	if !reflect.DeepEqual(d.Logs, want) {
+		t.Errorf("got  %+v\nwant %+v", d.Logs, want)
+	}
+}
+
+func TestAppRunnerLogGroup(t *testing.T) {
+	for in, want := range map[string]string{
+		"arn:aws:apprunner:eu-west-1:123456789012:service/storefront-web/abc123": "/aws/apprunner/storefront-web/abc123/application",
+		"arn:aws:apprunner:eu-west-1:123456789012:service/storefront-web":        "",
+		"": "",
+	} {
+		if got := appRunnerLogGroup(in); got != want {
+			t.Errorf("appRunnerLogGroup(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

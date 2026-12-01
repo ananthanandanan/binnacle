@@ -12,6 +12,7 @@ import (
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 	"github.com/ananthanandanan/binnacle/internal/demo"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
+	"github.com/ananthanandanan/binnacle/internal/logs"
 	"github.com/ananthanandanan/binnacle/internal/ui"
 )
 
@@ -63,7 +64,7 @@ func run() error {
 	// All AWS calls are read-only: sts:GetCallerIdentity for the account,
 	// the ECS and App Runner list calls for Home, and the describe calls
 	// for the Service screen.
-	app = app.WithLookup(awsid.Lookup).WithList(inventory.List).WithDetail(inventory.Describe)
+	app = app.WithLookup(awsid.Lookup).WithList(inventory.List).WithDetail(inventory.Describe).WithLogs(logs.Read)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }
@@ -81,7 +82,7 @@ func runDemo(profileFlag string) error {
 	if ok {
 		app = ui.NewAppWithProfile(profiles, profile)
 	}
-	app = app.WithLookup(demo.Lookup).WithList(demo.List).WithDetail(demo.Detail).WithDemo()
+	app = app.WithLookup(demo.Lookup).WithList(demo.List).WithDetail(demo.Detail).WithLogs(demo.Logs).WithDemo()
 	_, err = tea.NewProgram(app).Run()
 	return err
 }

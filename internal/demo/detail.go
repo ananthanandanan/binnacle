@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ananthanandanan/binnacle/internal/inventory"
+	"github.com/ananthanandanan/binnacle/internal/logs"
 )
 
 // Detail answers like inventory.Describe would, with made-up details. The
@@ -27,6 +28,7 @@ func Detail(_ context.Context, profile string, s inventory.Service) (inventory.D
 		d.HealthCheck = "HTTP /health"
 		d.Source = account + ".dkr.ecr.eu-west-1.amazonaws.com/" + s.Name + ":2.3.0"
 		d.InstanceRole = s.Name + "-instance"
+		d.Logs = []logs.Source{{Group: "/aws/apprunner/" + s.Name + "/0a1b2c3d4e5f/application"}}
 		return d, nil
 	}
 
@@ -40,6 +42,7 @@ func Detail(_ context.Context, profile string, s inventory.Service) (inventory.D
 		Essential: true,
 		Ports:     []int{8080},
 	}}
+	d.Logs = []logs.Source{{Group: "/ecs/" + s.Name, StreamPrefix: "ecs/app/", Container: "app"}}
 	// storefront-api has a sidecar that sends its logs on.
 	if s.Name == "storefront-api" {
 		d.Containers = append(d.Containers, inventory.Container{

@@ -10,6 +10,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/ananthanandanan/binnacle/internal/inventory"
+	"github.com/ananthanandanan/binnacle/internal/logs"
 )
 
 // fakeDetail answers like inventory.Describe would, with made-up details.
@@ -22,9 +23,11 @@ func fakeDetail(_ context.Context, _ string, s inventory.Service) (inventory.Det
 		d.HealthCheck = "HTTP /health"
 		d.Source = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/" + s.Name + ":2.0.1"
 		d.InstanceRole = s.Name + "-instance"
+		d.Logs = []logs.Source{{Group: "/aws/apprunner/" + s.Name + "/abc/application"}}
 		return d, nil
 	}
 	d.TaskRole, d.ExecutionRole = s.Name+"-task", s.Name+"-execution"
+	d.Logs = []logs.Source{{Group: "/ecs/" + s.Name, StreamPrefix: "ecs/app/", Container: "app"}}
 	d.Containers = []inventory.Container{
 		{Name: "app", Image: "123456789012.dkr.ecr.eu-west-1.amazonaws.com/" + s.Name + ":1.4.2", Essential: true, Ports: []int{8080}},
 		{Name: "log-router", Image: "public.ecr.aws/aws-observability/aws-for-fluent-bit:stable"},
@@ -69,6 +72,7 @@ func TestServiceShowsECS(t *testing.T) {
 		"log-router", "no (sidecar)", "ecr:storefront-api:1.4.2", "8080",
 		"storefront-api-task", "storefront-api-execution",
 		"has stopped 1 running tasks", "has reached a steady state.",
+		"Logs", "/ecs/storefront-api", "(container app)", "Press l to read them.",
 		"Command behind this",
 		"aws ecs describe-services --cluster acme-dev --services storefront-api --profile acme-dev",
 		"aws ecs describe-task-definition --task-definition storefront-api:55 --profile acme-dev",
