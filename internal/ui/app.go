@@ -241,6 +241,12 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case serviceSecretsMsg:
+		if a.screen == screenService && a.svc.waiting && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
+			a = a.loadedServiceSecrets(msg)
+		}
+		return a, nil
+
 	case logTickMsg:
 		if a.screen == screenLogs && msg.gen == a.logs.gen && a.logs.follow {
 			return a, a.poll()

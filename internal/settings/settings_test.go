@@ -252,3 +252,54 @@ func TestCompareRead(t *testing.T) {
 		t.Errorf("read error: %+v", row)
 	}
 }
+
+func TestCompareLinks(t *testing.T) {
+	sm := func(name, key string) string {
+		return "arn:aws:secretsmanager:eu-west-1:234567890123:secret:" + name + ":" + key + "::"
+	}
+	left := []Setting{
+		read(FromSecret("app", "LEDGER_SHARED_SECRET", sm("storefront/staging-St3c4D", "LEDGER_SHARED_SECRET")), "rotated"),
+		FromPlain("app", "PORT", "8080"),
+	}
+	right := []Setting{
+		read(FromSecret("app", "STOREFRONT_SHARED_SECRET", sm("ledger/staging-St3c4D", "STOREFRONT_SHARED_SECRET")), "old"),
+		FromPlain("app", "PORT", "8080"),
+		FromPlain("app", "OTHER_PORT", "8080"),
+	}
+	rows := Compare(left, right,
+		Link{"LEDGER_SHARED_SECRET", "STOREFRONT_SHARED_SECRET"},
+		Link{"NOT_THERE", "PORT"}, // left out
+	)
+	if len(rows) != 3 {
+		t.Fatalf("want 3 rows, got %+v", rows)
+	}
+	r := rows[0]
+	if r.Name != "LEDGER_SHARED_SECRET ↔ STOREFRONT_SHARED_SECRET" || !r.Linked || r.Result != Different || !r.Warn ||
+		r.Note != "linked by hand, different secrets, different values" {
+		t.Errorf("linked row: %+v", r)
+	}
+
+	// Not read yet: no warning, the values are not known.
+	left[0].Read, right[0].Read = Read{}, Read{}
+	r = Compare(left, right, Link{"LEDGER_SHARED_SECRET", "STOREFRONT_SHARED_SECRET"})[0]
+	if r.Warn || !strings.HasPrefix(r.Note, "linked by hand, different secrets.") {
+		t.Errorf("unread linked row: %+v", r)
+	}
+
+	// A setting that has a row of its own on both sides keeps the other
+	// side in its row.
+	rows = Compare(left, right, Link{"PORT", "OTHER_PORT"})
+	got := map[string]Row{}
+	for _, r := range rows {
+		got[r.Name] = r
+	}
+	if r := got["PORT ↔ OTHER_PORT"]; r.Result != Same || r.Note != "linked by hand" {
+		t.Errorf("PORT ↔ OTHER_PORT: %+v", r)
+	}
+	if r := got["PORT"]; r.Result != RightOnly {
+		t.Errorf("PORT: %+v", r)
+	}
+	if _, ok := got["OTHER_PORT"]; ok {
+		t.Error("OTHER_PORT went to the link")
+	}
+}

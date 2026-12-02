@@ -16,8 +16,9 @@ long AWS CLI commands or walls of JSON.
   fingerprints, so you can tell "same" from "different".
 - Check that two apps are linked correctly (the Wiring check): press `v` on the comparison to read
   the secrets on it and see which values match, which differ, which match under another name (a
-  shared secret), and which keys a service asks for that its secret lacks. It lists the secrets it
-  will read and asks first. It needs `secretsmanager:GetSecretValue` (or `ssm:GetParameter`), and
+  shared secret), and which keys a service asks for that its secret lacks. `m` links two settings
+  with different names, for a shared secret changed on one side only. `v` on one service checks its
+  secret keys alone. It lists the secrets it will read and asks first. It needs `secretsmanager:GetSecretValue` (or `ssm:GetParameter`), and
   `kms:Decrypt` for secrets with their own KMS key. Try it with made-up data: `./binnacle --demo`.
 - Show the AWS CLI commands behind every screen, so you can check each answer and learn the
   commands.

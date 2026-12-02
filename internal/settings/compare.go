@@ -26,7 +26,16 @@ type Row struct {
 	// the same value: "STOREFRONT_SHARED_SECRET on the right". Only for
 	// secrets and hidden values, and only when the row is not the same.
 	Match string
+	// Linked is true when the user paired the two sides by hand. Name is
+	// then "LEFT ↔ RIGHT".
+	Linked bool
 }
+
+// Link pairs a setting on the left with one on the right that has another
+// name, so they are compared with each other: a shared secret is often
+// named after the other app on each side. Names are row names, as in
+// Row.Name.
+type Link struct{ Left, Right string }
 
 // KeyMissing reports whether a side asks for a JSON key that its secret
 // does not have.
@@ -47,10 +56,13 @@ func (r Row) ReadErr() string {
 // Compare puts the settings of two services side by side. Rows that need a
 // look come first, then the rest by name.
 //
+// links pair settings by hand. A link whose names are not both there is
+// left out.
+//
 // When each side has settings in at most one container, settings are
 // matched by name alone, so an "app" container compares with a "web" one.
 // Otherwise they are matched by container and name.
-func Compare(left, right []Setting) []Row {
+func Compare(left, right []Setting, links ...Link) []Row {
 	byContainer := containers(left) > 1 || containers(right) > 1
 	keyOf := func(s Setting) string {
 		if byContainer {
@@ -79,10 +91,23 @@ func Compare(left, right []Setting) []Row {
 	}
 	add(left, true)
 	add(right, false)
+	for _, l := range links {
+		lr, rr := rows[l.Left], rows[l.Right]
+		if lr == nil || rr == nil || lr.Left == nil || rr.Right == nil || lr.Linked || rr.Linked || l.Left == l.Right {
+			continue
+		}
+		k := l.Left + " ↔ " + l.Right
+		rows[k] = &Row{Name: k, Left: lr.Left, Right: rr.Right, Linked: true}
+		order = append(order, k)
+		lr.Left, rr.Right = nil, nil
+	}
 
 	out := make([]Row, 0, len(order))
 	for _, k := range order {
 		r := *rows[k]
+		if r.Left == nil && r.Right == nil {
+			continue // both sides went to links
+		}
 		judge(&r)
 		out = append(out, r)
 	}
@@ -115,6 +140,20 @@ func judge(r *Row) {
 		r.Result = RightOnly
 	default:
 		r.Result, r.Note, r.Warn = both(l, rt)
+	}
+	if r.Linked {
+		// Linked by hand means they should match, so a difference needs a
+		// look.
+		if r.Note == "" {
+			r.Note = "linked by hand"
+		} else {
+			r.Note = "linked by hand, " + r.Note
+		}
+		if _, lok := known(l); lok {
+			if _, rok := known(rt); rok && r.Result == Different {
+				r.Warn = true
+			}
+		}
 	}
 	// A missing key stops the service from starting, so it says so above
 	// anything else.

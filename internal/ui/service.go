@@ -13,6 +13,8 @@ import (
 
 	"github.com/ananthanandanan/binnacle/internal/awscfg"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
+	"github.com/ananthanandanan/binnacle/internal/secrets"
+	"github.com/ananthanandanan/binnacle/internal/settings"
 )
 
 // serviceView is the Service screen: one service in full.
@@ -24,6 +26,20 @@ type serviceView struct {
 	err      error
 	offset   int    // the first line shown, when the screen scrolls
 	note     string // a one-line message, like "Copied 2 commands"
+
+	// v checks that every secret key the service asks for is there.
+	asking  []secrets.Need     // the secrets v will read, while it asks y or n
+	waiting bool               // reading secrets
+	keys    []settings.Setting // the secret settings with what reading found; nil before v
+	read    int                // how many secrets were read
+}
+
+// serviceSecretsMsg is what reading the service's secrets gave.
+type serviceSecretsMsg struct {
+	profile string
+	target  inventory.Service
+	found   secrets.Found
+	read    int
 }
 
 // detailMsg is the answer to a describe, for one service of one profile.
@@ -108,6 +124,17 @@ func (a App) commands() []string {
 func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	v := &a.svc
 	v.note = ""
+	if v.asking != nil {
+		switch msg.String() {
+		case "q":
+			return a, tea.Quit
+		case "y":
+			return a.readServiceSecrets()
+		case "n", "esc":
+			v.asking = nil
+		}
+		return a, nil
+	}
 	switch msg.String() {
 	case "q":
 		return a, tea.Quit
@@ -132,6 +159,19 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			break
 		}
 		return a.openPick()
+	case "v":
+		if v.loading || v.err != nil || v.waiting {
+			break
+		}
+		needs := secrets.Needs(a.profile.Name, v.detail.Settings)
+		switch {
+		case a.readSecret == nil:
+			v.note = "Reading secrets is turned off."
+		case len(needs) == 0:
+			v.note = "No setting here comes from a secret, so there is nothing to check."
+		default:
+			v.asking = needs
+		}
 	case "c":
 		cmds := a.commands()
 		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
@@ -166,13 +206,25 @@ func (a App) serviceBody() string {
 	lines := a.serviceLines(width)
 
 	var below []string
+	switch {
+	case v.asking != nil:
+		below = append(below, "")
+		below = append(below, a.askLines(v.asking, secretCount(v.detail.Settings), width)...)
+	case v.waiting:
+		below = append(below, "", "Reading "+count(v.read, "secret")+"…")
+	}
 	if v.note != "" {
 		below = append(below, "", v.note)
 	}
-	keys = "l logs · d diff settings · c copy commands · r refresh · esc back · ? help · q quit"
+	keys = "v secrets · l logs · d diff · c copy · r refresh · esc back · ? help · q quit"
+	if v.asking != nil {
+		keys = "y read · n cancel · q quit"
+	}
 	room := a.height - 1 - 2 - 1 - 1 - len(below) // top bar, padding, blank line, keys
 	if len(lines) > room {
-		keys = "↑↓ scroll · " + strings.Replace(keys, "copy commands", "copy", 1)
+		if v.asking == nil {
+			keys = "↑↓ scroll · " + keys
+		}
 		room = max(1, room-1) // keep a line for "lines x–y of n"
 	}
 	room = max(1, room)
@@ -215,6 +267,10 @@ func (a App) serviceLines(width int) []string {
 		facts = append(facts, size)
 	}
 	add(strings.Join(facts, " · "))
+	if a.svc.keys != nil {
+		section("Secret keys")
+		add(a.keyLines(width)...)
+	}
 
 	if s.Kind == inventory.KindAppRunner {
 		section("Service")
@@ -412,4 +468,69 @@ func (a App) rolloutMark(r string) string {
 		return a.colored("✖", colorBad)
 	}
 	return a.colored("○", colorInfo)
+}
+
+// readServiceSecrets reads the secrets the user said yes to.
+func (a App) readServiceSecrets() (App, tea.Cmd) {
+	v := &a.svc
+	needs := v.asking
+	v.asking, v.waiting, v.read = nil, true, len(needs)
+	read, profile, target := a.readSecret, a.profile.Name, v.target
+	return a, func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), secretsTimeout)
+		defer cancel()
+		return serviceSecretsMsg{profile: profile, target: target, found: secrets.ReadAll(ctx, needs, read), read: len(needs)}
+	}
+}
+
+// loadedServiceSecrets keeps what reading found, for the Secret keys
+// section, and scrolls to the top so it shows.
+func (a App) loadedServiceSecrets(msg serviceSecretsMsg) App {
+	v := &a.svc
+	v.waiting, v.read, v.offset = false, msg.read, 0
+	v.keys = []settings.Setting{}
+	for _, s := range secrets.Apply(a.profile.Name, v.detail.Settings, msg.found) {
+		if s.Kind == settings.Secret {
+			v.keys = append(v.keys, s)
+		}
+	}
+	return a
+}
+
+// keyLines is the Secret keys section: each key the service asks for that
+// is missing or cannot be read, then how many are fine.
+func (a App) keyLines(width int) []string {
+	effect := "no new task will start"
+	if a.svc.target.Kind == inventory.KindAppRunner {
+		effect = "the next deploy will fail"
+	}
+	nameW := 0
+	for _, s := range a.svc.keys {
+		if s.Read.Missing || s.Read.Err != "" {
+			nameW = max(nameW, ansi.StringWidth(s.Name))
+		}
+	}
+	var out []string
+	ok := 0
+	for _, s := range a.svc.keys {
+		var mark, text string
+		switch {
+		case s.Read.Missing:
+			mark, text = a.colored("✘", colorBad), "key not in "+s.From.ShortName()+" → "+effect
+		case s.Read.Err != "":
+			mark, text = a.colored("?", colorInfo), "cannot read "+s.From.ShortName()+": "+s.Read.Err
+		default:
+			ok++
+			continue
+		}
+		lines := wrap(text, width, strings.Repeat(" ", 4+nameW+2), lipgloss.NewStyle())
+		lines[0] = "  " + mark + " " + pad(s.Name, nameW) + "  " + strings.TrimLeft(lines[0], " ")
+		out = append(out, lines...)
+	}
+	all := fmt.Sprintf("%d of %s found", ok, count(len(a.svc.keys), "key"))
+	if ok == len(a.svc.keys) {
+		all = "all " + count(ok, "key") + " found"
+	}
+	out = append(out, "  "+a.colored("✔", colorGood)+" "+all+" (read "+count(a.svc.read, "secret")+"; values are never shown)")
+	return out
 }

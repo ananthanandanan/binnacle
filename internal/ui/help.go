@@ -29,6 +29,7 @@ var helpFor = map[screen][]helpKey{
 	screenService: {
 		{"↑ ↓  k j", "scroll"},
 		{"g  G", "top, bottom"},
+		{"v", "check secret keys: is every key it asks for there? (asks first)"},
 		{"l", "read this service's logs"},
 		{"d", "compare its settings with another service"},
 		{"c", "copy the commands under \"Command behind this\""},
@@ -50,6 +51,7 @@ var helpFor = map[screen][]helpKey{
 		{"↑ ↓  k j", "move between settings"},
 		{"g  G", "first, last setting"},
 		{"v", "check values: read the secrets and compare them (asks first)"},
+		{"m", "link this setting with one of another name; m again unlinks"},
 		{"h", "hide or show settings that are the same"},
 		{"p", "pick another service to compare with"},
 		{"c", "copy the commands that read both services"},
@@ -77,7 +79,7 @@ var helpFor = map[screen][]helpKey{
 // helpNotes are a few words under the keys, about how the screen works.
 var helpNotes = map[screen]string{
 	screenHome:    fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again.", int(cache.TTL.Seconds())),
-	screenService: fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again.", int(cache.TTL.Seconds())),
+	screenService: fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again. v reads secrets only after you say y, and keeps only key names and fingerprints.", int(cache.TTL.Seconds())),
 	screenLogs:    "Log lines stay in memory and on screen only. They are never written to a file.",
 	screenPick:    "Compare with a service in any profile, for example staging with production.",
 	screenDiff:    "Secrets are read only when you press v and then y. Each secret is read once, turned into fingerprints with a key that changes every run, and dropped at once: values are never shown or saved. Before that, \"other secret\" means two different secrets, which may still hold the same value. Plain text that looks secret shows only a fingerprint.",

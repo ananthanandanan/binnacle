@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,6 +47,19 @@ type diffView struct {
 	waiting bool           // reading secrets
 	found   secrets.Found  // what reading gave; nil before v
 	read    int            // how many secrets were read
+
+	// m links two settings with different names, to compare them.
+	links   []settings.Link
+	linking *linkPick // picking the other setting, while m is open
+}
+
+// linkPick is the list m shows: the settings on the other side to link
+// the picked row with, most alike first.
+type linkPick struct {
+	from     string // the picked row's name
+	fromLeft bool   // the picked setting is on the left
+	options  []settings.Row
+	cursor   int
 }
 
 // pickListMsg is the list of services for the pick screen.
@@ -261,7 +275,7 @@ func (a App) compare() []settings.Row {
 		left = secrets.Apply(a.profile.Name, left, a.diff.found)
 		right = secrets.Apply(a.diff.rightFrom, right, a.diff.found)
 	}
-	return settings.Compare(left, right)
+	return settings.Compare(left, right, a.diff.links...)
 }
 
 // needs is the secrets both sides come from, each once.
@@ -346,6 +360,9 @@ func (a App) updateDiff(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 	}
+	if d.linking != nil {
+		return a.updateLink(msg)
+	}
 	switch msg.String() {
 	case "q":
 		return a, tea.Quit
@@ -358,9 +375,17 @@ func (a App) updateDiff(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		a.diff = diffView{}
 	case "p":
 		return a.openPick()
+	case "m":
+		if !d.reading && !d.waiting && d.rightErr == nil && n > 0 {
+			a = a.startLink(d.shownRows()[min(d.at, n-1)])
+		}
 	case "r":
 		if !d.reading && !d.waiting {
-			return a.openDiff(d.rightFrom, d.right, true)
+			// Links stay: it is the same service, read again.
+			links := d.links
+			a, cmd := a.openDiff(d.rightFrom, d.right, true)
+			a.diff.links = links
+			return a, cmd
 		}
 	case "h":
 		d.hideSame = !d.hideSame
@@ -382,6 +407,177 @@ func (a App) updateDiff(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		d.at = max(0, n-1)
 	}
 	return a, nil
+}
+
+// startLink opens the m list for row r, or unlinks r if it is linked.
+func (a App) startLink(r settings.Row) App {
+	d := &a.diff
+	if r.Linked {
+		d.links = slices.DeleteFunc(d.links, func(l settings.Link) bool { return l.Left+" ↔ "+l.Right == r.Name })
+		d.rows = a.compare()
+		d.at = 0
+		d.note = "Unlinked " + r.Name + "."
+		return a
+	}
+	fromLeft := r.Left != nil
+	var options []settings.Row
+	for _, o := range d.rows {
+		other := o.Right
+		if !fromLeft {
+			other = o.Left
+		}
+		if other != nil && !o.Linked && o.Name != r.Name {
+			options = append(options, o)
+		}
+	}
+	if len(options) == 0 {
+		d.note = "There is no other setting on the other side to link with."
+		return a
+	}
+	// Most alike first: names that share words, like LEDGER_SHARED_SECRET
+	// and STOREFRONT_SHARED_SECRET; then secrets before plain text.
+	slices.SortStableFunc(options, func(x, y settings.Row) int {
+		if lx, ly := likeness(r.Name, x.Name), likeness(r.Name, y.Name); lx != ly {
+			return ly - lx
+		}
+		if lx, ly := shared(r.Name, x.Name, true), shared(r.Name, y.Name, true); lx != ly {
+			return ly - lx
+		}
+		return strings.Compare(x.Name, y.Name)
+	})
+	d.linking = &linkPick{from: r.Name, fromLeft: fromLeft, options: options}
+	return a
+}
+
+// likeness counts the words two setting names share.
+// Words found in many setting names, like KEY or SECRET, do not count:
+// MAPS_PUBLIC_KEY and PAYMENTS_API_KEY share KEY but nothing else.
+func likeness(a, b string) int {
+	return shared(a, b, false)
+}
+
+// shared counts the words two names share, leaving out common words
+// unless all is true.
+func shared(a, b string, all bool) int {
+	words := func(s string) []string {
+		return slices.DeleteFunc(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+		}), func(w string) bool { return !all && commonWords[w] })
+	}
+	n := 0
+	for _, w := range words(b) {
+		if slices.Contains(words(a), w) {
+			n++
+		}
+	}
+	return n
+}
+
+// commonWords are words in so many setting names that sharing them says
+// nothing.
+var commonWords = map[string]bool{
+	"key": true, "keys": true, "api": true, "secret": true, "secrets": true, "token": true,
+	"id": true, "url": true, "uri": true, "password": true, "pass": true, "pwd": true,
+	"name": true, "user": true, "username": true, "host": true, "port": true, "the": true,
+}
+
+// unrelated reports whether a linked row's two names share no words, so
+// the link may be a mistake.
+func unrelated(r settings.Row) bool {
+	return r.Linked && likeness(r.Left.Name, r.Right.Name) == 0
+}
+
+// unrelatedNote is the warning for a link between unrelated names.
+const unrelatedNote = "The names share no words. Are you sure they should hold the same value? m again unlinks."
+
+// updateLink handles keys while the m list is open.
+func (a App) updateLink(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	d := &a.diff
+	p := d.linking
+	switch msg.String() {
+	case "q":
+		return a, tea.Quit
+	case "esc":
+		d.linking = nil
+	case "up", "k":
+		p.cursor = max(0, p.cursor-1)
+	case "down", "j":
+		p.cursor = min(len(p.options)-1, p.cursor+1)
+	case "home", "g":
+		p.cursor = 0
+	case "end", "G":
+		p.cursor = len(p.options) - 1
+	case "enter":
+		link := settings.Link{Left: p.from, Right: p.options[p.cursor].Name}
+		if !p.fromLeft {
+			link = settings.Link{Left: p.options[p.cursor].Name, Right: p.from}
+		}
+		d.links = append(d.links, link)
+		d.linking = nil
+		d.rows = a.compare()
+		name := link.Left + " ↔ " + link.Right
+		d.at = 0
+		for i, r := range d.shownRows() {
+			if r.Name == name {
+				d.at = i
+			}
+		}
+		for _, r := range d.rows {
+			if r.Name != name {
+				continue
+			}
+			switch {
+			case unrelated(r):
+				d.note = a.colored("!", colorWarn) + " Linked. " + unrelatedNote
+			case d.found == nil && (r.Left.Kind == settings.Secret || r.Right.Kind == settings.Secret):
+				d.note = "Linked. Press v to read the secrets and compare the values."
+			case r.Result == settings.Same && !r.Warn && d.hideSame:
+				d.note = "Linked: same value. Press h to show it."
+			}
+		}
+	}
+	return a, nil
+}
+
+// linkLines is the m list, under the table.
+func (a App) linkLines(width int) []string {
+	p := a.diff.linking
+	side := "right"
+	if !p.fromLeft {
+		side = "left"
+	}
+	out := []string{boldStyle.Render(ansi.Truncate("Link "+p.from+" with a setting on the "+side+":", width, "…"))}
+	nameW := 0
+	for _, o := range p.options {
+		nameW = max(nameW, ansi.StringWidth(o.Name))
+	}
+	nameW = min(nameW, width/2)
+	const most = 6
+	start := max(0, min(p.cursor-most/2, len(p.options)-most))
+	end := min(len(p.options), start+most)
+	for i := start; i < end; i++ {
+		o := p.options[i]
+		s := o.Right
+		if !p.fromLeft {
+			s = o.Left
+		}
+		line := pad(ansi.Truncate(o.Name, nameW, "…"), nameW) + "  " + cellValue(s)
+		line = ansi.Truncate(line, width-2, "…")
+		if i == p.cursor {
+			out = append(out, a.colored("› ", colorAccent)+boldStyle.Render(line))
+		} else {
+			out = append(out, "  "+line)
+		}
+	}
+	if end-start < len(p.options) {
+		out = append(out, hintStyle.Render(fmt.Sprintf("  %d–%d of %d", start+1, end, len(p.options))))
+	}
+	return out
+}
+
+// pad adds spaces to s up to width w.
+func pad(s string, w int) string {
+	return s + strings.Repeat(" ", max(0, w-ansi.StringWidth(s)))
 }
 
 // pickBody is the pick screen below the top bar.
@@ -491,9 +687,13 @@ func (a App) diffBody() string {
 	switch {
 	case d.asking != nil:
 		below = append(below, "")
-		below = append(below, a.askLines(width)...)
+		n := secretCount(a.svc.detail.Settings) + secretCount(d.rightDetail.Settings)
+		below = append(below, a.askLines(d.asking, n, width)...)
+	case d.linking != nil:
+		below = append(below, "")
+		below = append(below, a.linkLines(width)...)
 	case d.waiting:
-		below = append(below, "", fmt.Sprintf("Reading %d secrets…", len(a.needs())))
+		below = append(below, "", "Reading "+count(len(a.needs()), "secret")+"…")
 	case len(shown) > 0:
 		below = append(below, "")
 		below = append(below, a.rowDetail(shown[min(d.at, len(shown)-1)], width)...)
@@ -505,10 +705,12 @@ func (a App) diffBody() string {
 	if d.note != "" {
 		below = append(below, "", ansi.Truncate(d.note, width, "…"))
 	}
-	keys = "v check values · h hide same · p pick · c copy · esc back · ? help · q quit"
+	keys = "v values · m link · h hide same · p pick · c copy · esc back · ? help"
 	switch {
 	case d.asking != nil:
 		keys = "y read · n cancel · q quit"
+	case d.linking != nil:
+		keys = "↑↓ move · enter link · esc cancel · q quit"
 	case d.waiting:
 		keys = "esc back · q quit"
 	}
@@ -546,6 +748,9 @@ func (a App) resultText(r settings.Row) string {
 	switch {
 	case r.KeyMissing():
 		return a.colored("✘ key missing", colorBad)
+	case r.Linked && r.Warn && r.Result == settings.Different:
+		// Linked by hand, so they should hold the same value.
+		return a.colored("✘ should match", colorBad)
 	case r.Result == settings.Same && r.Warn && bothSecret:
 		return a.colored("! same secret", colorWarn)
 	case r.Warn && r.Left.Kind != r.Right.Kind:
@@ -575,7 +780,7 @@ func (a App) resultText(r settings.Row) string {
 
 // readSummary is the line under the header once secrets were read.
 func (a App) readSummary() string {
-	var same, diff, missing, cannot int
+	var same, diff, missing, cannot, broken int
 	pairs := map[[2]string]bool{} // a pair under two names shows on two rows
 	for _, r := range a.diff.rows {
 		if (r.Left == nil || r.Left.Kind != settings.Secret) && (r.Right == nil || r.Right.Kind != settings.Secret) {
@@ -584,6 +789,8 @@ func (a App) readSummary() string {
 		switch {
 		case r.KeyMissing():
 			missing++
+		case r.Linked && r.Warn && r.Result == settings.Different:
+			broken++
 		case r.Match != "":
 			other, _, _ := strings.Cut(r.Match, " ")
 			pair := [2]string{r.Name, other}
@@ -600,23 +807,51 @@ func (a App) readSummary() string {
 			diff++
 		}
 	}
-	parts := []string{fmt.Sprintf("Read %d secrets: %d same value", a.diff.read, same), fmt.Sprintf("%d different", diff)}
-	if len(pairs) > 0 {
-		parts = append(parts, fmt.Sprintf("%d same under another name", len(pairs)))
+	var parts []string
+	add := func(n int, text string, bad bool) {
+		if n == 0 {
+			return
+		}
+		text = fmt.Sprintf("%d %s", n, text)
+		if bad {
+			text = a.colored(text, colorBad)
+		}
+		parts = append(parts, text)
 	}
-	if missing > 0 {
-		parts = append(parts, a.colored(fmt.Sprintf("%d key missing", missing), colorBad))
+	add(same, "same value", false)
+	add(diff, "different", false)
+	add(len(pairs), "same under another name", false)
+	add(missing, "key missing", true)
+	add(broken, "link differs", true)
+	add(cannot, "cannot read", false)
+	if len(parts) == 0 {
+		parts = []string{"nothing to compare"}
 	}
-	if cannot > 0 {
-		parts = append(parts, fmt.Sprintf("%d cannot read", cannot))
+	return "Read " + count(a.diff.read, "secret") + ": " + strings.Join(parts, " · ")
+}
+
+// count is "1 secret", "3 secrets".
+func count(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
 	}
-	return strings.Join(parts, " · ")
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
+// secretCount counts the settings that come from a secret.
+func secretCount(list []settings.Setting) int {
+	n := 0
+	for _, s := range list {
+		if s.Kind == settings.Secret {
+			n++
+		}
+	}
+	return n
 }
 
 // askLines is the question v asks before reading: which secrets, with
 // which profile.
-func (a App) askLines(width int) []string {
-	needs := a.diff.asking
+func (a App) askLines(needs []secrets.Need, settingsN, width int) []string {
 	per := map[string]int{}
 	var order []string
 	for _, n := range needs {
@@ -629,15 +864,7 @@ func (a App) askLines(width int) []string {
 	for _, p := range order {
 		counts = append(counts, fmt.Sprintf("%d in %s", per[p], p))
 	}
-	settingsN := 0
-	for _, r := range a.diff.rows {
-		for _, s := range []*settings.Setting{r.Left, r.Right} {
-			if s != nil && s.Kind == settings.Secret {
-				settingsN++
-			}
-		}
-	}
-	q := fmt.Sprintf("Read %d secrets (%s) to check %d settings?", len(needs), strings.Join(counts, ", "), settingsN)
+	q := "Read " + count(len(needs), "secret") + " (" + strings.Join(counts, ", ") + ") to check " + count(settingsN, "setting") + "?"
 	out := wrap(q, width, "", boldStyle)
 	profW := 0
 	for _, p := range order {
@@ -783,7 +1010,7 @@ func (a App) rowDetail(r settings.Row, width int) []string {
 	if note != "" {
 		mark := hintStyle.Render("  note   ")
 		switch {
-		case r.KeyMissing():
+		case r.KeyMissing() || (r.Linked && r.Warn && r.Result == settings.Different):
 			mark = "  " + a.colored("✘", colorBad) + "      "
 		case r.Match != "":
 			mark = "  " + a.colored("↔", colorGood) + "      "
@@ -792,6 +1019,11 @@ func (a App) rowDetail(r settings.Row, width int) []string {
 		}
 		lines := wrap(note+".", width, "         ", lipgloss.NewStyle())
 		lines[0] = mark + strings.TrimLeft(lines[0], " ")
+		out = append(out, lines...)
+	}
+	if unrelated(r) {
+		lines := wrap(unrelatedNote, width, "         ", lipgloss.NewStyle())
+		lines[0] = "  " + a.colored("!", colorWarn) + "      " + strings.TrimLeft(lines[0], " ")
 		out = append(out, lines...)
 	}
 	return out

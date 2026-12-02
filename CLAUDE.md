@@ -16,8 +16,8 @@ Status: design only. No code yet.
   Resources are discovered. Team setup goes in the optional `.binnacle.yaml`.
 - **Read only.** No AWS call that creates, changes, or deletes anything.
 - **Never show secret values.** Not on screen, in logs, in exports, or in tests. Keep key names and
-  short local fingerprints only. Only the Wiring check (`v` on the Settings diff) reads a secret's
-  value, and only after the user says yes to the list of secrets it will read. It turns each value
+  short local fingerprints only. Only the Wiring check (`v` on the Settings diff or the Service
+  screen) reads a secret's value, and only after the user says yes to the list of secrets it will read. It turns each value
   into fingerprints in memory and drops it at once (see `internal/secrets`).
 - **Ask before calling AWS with a live profile**, even read-only. Say which profile and which calls.
 - **Ask before installing tools** (Go, linters) on the machine.

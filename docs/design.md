@@ -47,7 +47,7 @@ and Ledger.
 | 3 | Logs | Why did that request fail? Live logs with a filter, a jump to all lines of one request, and a jump to the same time in the other environment. | No |
 | 4 | Deploy watch | I pushed. Did it land? Follows the CI run, image push, stack update, task rollout, and health check in order. Can notify when done. | No |
 | 5 | Settings diff | What is different between two services? Environment variables side by side. Secret-backed values show a short fingerprint, so you see same or different without the value. Catches "staging uses production's key". | No. You pick any two services, or the config file pairs them. |
-| 6 | Wiring check | Are the apps linked correctly? `v` on the Settings diff reads the secrets on it, after asking, and shows which values match, which differ, which match under another name (a shared secret like Storefront's `LEDGER_SHARED_SECRET` and Ledger's `STOREFRONT_SHARED_SECRET`), and which keys a service asks for that its secret lacks. Next: `m` to pair two settings by hand, for a shared secret changed on one side only; `v` on the Service screen. Later: one service across every profile, with equal values given the same letter (`A A A B A`). | No. You pick the two services. |
+| 6 | Wiring check | Are the apps linked correctly? `v` on the Settings diff reads the secrets on it, after asking, and shows which values match, which differ, which match under another name (a shared secret like Storefront's `LEDGER_SHARED_SECRET` and Ledger's `STOREFRONT_SHARED_SECRET`), and which keys a service asks for that its secret lacks. `m` links two settings by hand, for a shared secret changed on one side only: the pair then shows "should match" when the values differ. `v` on the Service screen checks one service's secret keys. Later: one service across every profile, with equal values given the same letter (`A A A B A`). | No. You pick the two services. |
 | 7 | Who changed what | CloudTrail write actions, newest first, production in red, shared keys marked. | No |
 | 8 | Risks and cost | Security gaps, image scan results, unused resources, this month's cost by product and environment. | No. Cost by product does. |
 | 9 | Command palette | Press `:` and type a few letters to jump anywhere. Saved views live here. | No |
@@ -124,9 +124,10 @@ instance, so the same two views fit.
   comes later, needs a typed confirmation, and may never be allowed against production.
 - **No secret values on screen, in logs, or in exports.** Reading a secret's key names means reading
   the secret. Binnacle reads it, keeps only the key names and fingerprints, and drops the values at
-  once. Only the Wiring check does this, only on `v`, and only after the user says yes to the list
-  of secrets it will read. Each secret is read once, at most 5 at a time. Fingerprints use a key
-  made fresh each run, so they mean nothing after Binnacle quits. This needs
+  once. Only the Wiring check does this, only on `v` (Settings diff or Service screen), and only
+  after the user says yes to the list of secrets it will read. Each secret is read once, at most 5
+  at a time. Fingerprints use a key made fresh each run, so they mean nothing after Binnacle quits.
+  This needs
   `secretsmanager:GetSecretValue` (or `ssm:GetParameter`), plus `kms:Decrypt` for a secret with its
   own KMS key; a secret that cannot be read says so on its row.
 - **Ask only for the fields it shows.** Some AWS calls return environment values in full (for
