@@ -47,7 +47,7 @@ and Ledger.
 | 3 | Logs | Why did that request fail? Live logs with a filter, a jump to all lines of one request, and a jump to the same time in the other environment. | No |
 | 4 | Deploy watch | I pushed. Did it land? Follows the CI run, image push, stack update, task rollout, and health check in order. Can notify when done. | No |
 | 5 | Settings diff | What is different between two services? Environment variables side by side. Secret-backed values show a short fingerprint, so you see same or different without the value. Catches "staging uses production's key". | No. You pick any two services, or the config file pairs them. |
-| 6 | Wiring check | Are the apps linked correctly? `v` on the Settings diff reads the secrets on it, after asking, and shows which values match, which differ, which match under another name (a shared secret like Storefront's `LEDGER_SHARED_SECRET` and Ledger's `STOREFRONT_SHARED_SECRET`), and which keys a service asks for that its secret lacks. `m` links two settings by hand, for a shared secret changed on one side only: the pair then shows "should match" when the values differ. `v` on the Service screen checks one service's secret keys. Later: one service across every profile, with equal values given the same letter (`A A A B A`). | No. You pick the two services. |
+| 6 | Wiring check | Are the apps linked correctly? `v` on the Settings diff reads the secrets on it, after asking, and shows which values match, which differ, which match under another name (a shared secret like Storefront's `LEDGER_SHARED_SECRET` and Ledger's `STOREFRONT_SHARED_SECRET`), and which keys a service asks for that its secret lacks. `m` links two settings by hand, for a shared secret changed on one side only: the pair then shows "should match" when the values differ. `v` on the Service screen checks one service's secret keys. `e` on the Service screen shows the app in every environment: one column per service of the same app in every profile (the same name, or the same name without words like dev, staging, or prod), with equal values given the same letter (`A B B`), the odd one out colored, and a missing key first. | No. You pick the two services. |
 | 7 | Who changed what | CloudTrail write actions, newest first, production in red, shared keys marked. | No |
 | 8 | Risks and cost | Security gaps, image scan results, unused resources, this month's cost by product and environment. | No. Cost by product does. |
 | 9 | Command palette | Press `:` and type a few letters to jump anywhere. Saved views live here. | No |
@@ -74,6 +74,8 @@ flowchart LR
     service["2 · Service<br/>tasks, deploy, health, settings"]
     service -->|"l"| logs
     service -->|"d"| diff
+    service -->|"e"| across["Every environment<br/>one app, a column per environment"]
+    service -->|"v, then y"| keys["Secret keys<br/>is every key there?"]
     service -->|"tab / s"| service_tabs["Service tabs<br/>(settings, tasks, ...)"]
 
     logs["3 · Logs<br/>live, filtered"]

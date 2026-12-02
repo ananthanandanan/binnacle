@@ -172,6 +172,11 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		default:
 			v.asking = needs
 		}
+	case "e":
+		if v.loading || v.err != nil {
+			break
+		}
+		return a.openAcross(false)
 	case "c":
 		cmds := a.commands()
 		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
@@ -216,16 +221,26 @@ func (a App) serviceBody() string {
 	if v.note != "" {
 		below = append(below, "", v.note)
 	}
-	keys = "v secrets · l logs · d diff · c copy · r refresh · esc back · ? help · q quit"
+	room := a.height - 1 - 2 - 1 - 1 - len(below) // top bar, padding, blank line, keys
+	scroll := ""
+	if len(lines) > room {
+		scroll = "↑↓ scroll · "
+		room = max(1, room-1) // keep a line for "lines x–y of n"
+	}
+	// The longest keys line that fits; ? help lists them all.
+	for _, k := range []string{
+		"v check keys · e every env · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
+		"v keys · e envs · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
+		"v keys · e envs · l logs · d diff · c copy · esc back · ? help · q quit",
+		"v keys · e envs · l logs · d diff · esc back · ? help",
+	} {
+		keys = scroll + k
+		if ansi.StringWidth(keys) <= width {
+			break
+		}
+	}
 	if v.asking != nil {
 		keys = "y read · n cancel · q quit"
-	}
-	room := a.height - 1 - 2 - 1 - 1 - len(below) // top bar, padding, blank line, keys
-	if len(lines) > room {
-		if v.asking == nil {
-			keys = "↑↓ scroll · " + keys
-		}
-		room = max(1, room-1) // keep a line for "lines x–y of n"
 	}
 	room = max(1, room)
 	offset := min(v.offset, max(0, len(lines)-room))
@@ -267,9 +282,15 @@ func (a App) serviceLines(width int) []string {
 		facts = append(facts, size)
 	}
 	add(strings.Join(facts, " · "))
-	if a.svc.keys != nil {
-		section("Secret keys")
+	section("Secret keys")
+	switch n := secretCount(d.Settings); {
+	case a.svc.keys != nil:
 		add(a.keyLines(width)...)
+	case n == 0:
+		add(hintStyle.Render("  No setting comes from a secret."))
+	default:
+		from := count(len(secrets.Needs(a.profile.Name, d.Settings)), "secret")
+		add("  " + count(n, "setting") + " from " + from + hintStyle.Render(" · press v to check every key is there"))
 	}
 
 	if s.Kind == inventory.KindAppRunner {

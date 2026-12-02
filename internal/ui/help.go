@@ -30,6 +30,7 @@ var helpFor = map[screen][]helpKey{
 		{"↑ ↓  k j", "scroll"},
 		{"g  G", "top, bottom"},
 		{"v", "check secret keys: is every key it asks for there? (asks first)"},
+		{"e", "see this app in every environment, one column each"},
 		{"l", "read this service's logs"},
 		{"d", "compare its settings with another service"},
 		{"c", "copy the commands under \"Command behind this\""},
@@ -60,6 +61,16 @@ var helpFor = map[screen][]helpKey{
 		{"?", "show or hide this help"},
 		{"q", "quit"},
 	},
+	screenAcross: {
+		{"↑ ↓  k j", "move between settings"},
+		{"← →", "show other columns, when they do not all fit"},
+		{"v", "check values: read the secrets and compare them (asks first)"},
+		{"h", "hide or show settings that are the same everywhere"},
+		{"r", "read every profile again from AWS"},
+		{"esc", "back to the Service screen"},
+		{"?", "show or hide this help"},
+		{"q", "quit"},
+	},
 	screenLogs: {
 		{"↑ ↓  k j", "move between lines"},
 		{"pgup  pgdn", "move 10 lines"},
@@ -81,6 +92,7 @@ var helpNotes = map[screen]string{
 	screenHome:    fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again.", int(cache.TTL.Seconds())),
 	screenService: fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again. v reads secrets only after you say y, and keeps only key names and fingerprints.", int(cache.TTL.Seconds())),
 	screenLogs:    "Log lines stay in memory and on screen only. They are never written to a file.",
+	screenAcross:  "One column per service of this app, in every profile: the same name, or the same name without words like dev, staging, or prod. Equal values share a letter (A, B, …); a letter that differs from most is colored. Secrets show as \"secret\" until v reads them, after you say y.",
 	screenPick:    "Compare with a service in any profile, for example staging with production.",
 	screenDiff:    "Secrets are read only when you press v and then y. Each secret is read once, turned into fingerprints with a key that changes every run, and dropped at once: values are never shown or saved. Before that, \"other secret\" means two different secrets, which may still hold the same value. Plain text that looks secret shows only a fingerprint.",
 }
@@ -97,7 +109,7 @@ func (a App) canHelp() bool {
 		return !a.logs.filtering
 	case screenPick:
 		return !a.diff.filtering
-	case screenDiff:
+	case screenDiff, screenAcross:
 		return true
 	}
 	return false
@@ -125,7 +137,7 @@ func (a App) helpBody() string {
 	}
 
 	name := map[screen]string{screenHome: "Home", screenService: "the Service screen", screenLogs: "the Logs screen",
-		screenPick: "the pick screen", screenDiff: "the Settings diff"}[a.screen]
+		screenPick: "the pick screen", screenDiff: "the Settings diff", screenAcross: "the every-environment view"}[a.screen]
 	lines := []string{boldStyle.Render("Keys on " + name), ""}
 	for _, k := range keys {
 		pad := strings.Repeat(" ", keyWidth-ansi.StringWidth(k.key))

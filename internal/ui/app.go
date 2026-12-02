@@ -25,8 +25,9 @@ const (
 	screenHome
 	screenService
 	screenLogs
-	screenPick // pick the service to compare settings with
-	screenDiff // the Settings diff
+	screenPick   // pick the service to compare settings with
+	screenDiff   // the Settings diff
+	screenAcross // one app in every environment
 )
 
 var (
@@ -81,6 +82,7 @@ type App struct {
 	svc     serviceView // the Service screen
 	logs    logView     // the Logs screen
 	diff    diffView    // the pick and Settings diff screens
+	across  acrossView  // the every-environment view
 	// readSecret reads a secret for the Wiring check (v on the diff).
 	readSecret secrets.ReadFunc
 	help       bool // showing the keys for the current screen
@@ -241,6 +243,18 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case acrossMsg:
+		if a.screen == screenAcross && msg.gen == a.across.gen {
+			a = a.loadedAcross(msg)
+		}
+		return a, nil
+
+	case acrossSecretsMsg:
+		if a.screen == screenAcross && msg.gen == a.across.gen && a.across.waiting {
+			a = a.loadedAcrossSecrets(msg)
+		}
+		return a, nil
+
 	case serviceSecretsMsg:
 		if a.screen == screenService && a.svc.waiting && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
 			a = a.loadedServiceSecrets(msg)
@@ -278,6 +292,8 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a.updatePick(msg)
 		case screenDiff:
 			return a.updateDiff(msg)
+		case screenAcross:
+			return a.updateAcross(msg)
 		}
 	}
 
@@ -333,6 +349,8 @@ func (a App) content() string {
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.pickBody())
 	case screenDiff:
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.diffBody())
+	case screenAcross:
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.acrossBody())
 	default:
 		return a.topBar() + "\n" + a.picker.View()
 	}
