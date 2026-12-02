@@ -17,6 +17,8 @@ import (
 //   - LEDGER_SIGNING_KEY as plain text in dev but a secret elsewhere
 //   - names on one side only (CDN_URL, DEBUG_TOOLBAR, SEED_DATA)
 //
+// What the secrets hold is in secrets.go.
+//
 // Every value is invented.
 func demoSettings(profile, account string, s inventory.Service) (list []settings.Setting, envFiles int) {
 	env := strings.TrimPrefix(profile, "acme-")
@@ -64,7 +66,13 @@ func demoSettings(profile, account string, s inventory.Service) (list []settings
 		} else {
 			secret("MAPS_API_KEY", account, ownSecret)
 		}
+		plain("LEDGER_API_URL", "https://ledger."+env+".example.com")
+		secret("LEDGER_SHARED_SECRET", account, ownSecret)
 	case "ledger":
+		secret("STOREFRONT_SHARED_SECRET", account, ownSecret)
+		if env == "staging" {
+			secret("NEW_FEATURE_KEY", account, ownSecret)
+		}
 		if env == "dev" {
 			plain("LEDGER_SIGNING_KEY", "dev-signing-made-up")
 		} else {

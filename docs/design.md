@@ -31,8 +31,8 @@ Binnacle is a general tool. Nothing about any one company's setup is in the code
 - **Discover, don't name.** It lists what the profile can see: clusters, services, App Runner,
   CloudFormation stacks, log groups. No resource names or account IDs in the code.
 - **Optional config file for team setup.** `.binnacle.yaml`, in a team repository or the home
-  folder. It groups services into products and environments, pairs services for the settings diff,
-  and holds wiring rules. Without the file, the tool still works.
+  folder. It groups services into products and environments and pairs services for the settings
+  diff. Without the file, the tool still works.
 
 ## Screens and use cases
 
@@ -47,7 +47,7 @@ and Ledger.
 | 3 | Logs | Why did that request fail? Live logs with a filter, a jump to all lines of one request, and a jump to the same time in the other environment. | No |
 | 4 | Deploy watch | I pushed. Did it land? Follows the CI run, image push, stack update, task rollout, and health check in order. Can notify when done. | No |
 | 5 | Settings diff | What is different between two services? Environment variables side by side. Secret-backed values show a short fingerprint, so you see same or different without the value. Catches "staging uses production's key". | No. You pick any two services, or the config file pairs them. |
-| 6 | Wiring check | Are the apps linked correctly? Shared keys match on both sides, every key a service asks for exists in its secret, each linked address answers. | Yes. The checks are rules in the config file. |
+| 6 | Wiring check | Are the apps linked correctly? `v` on the Settings diff reads the secrets on it, after asking, and shows which values match, which differ, which match under another name (a shared secret like Storefront's `LEDGER_SHARED_SECRET` and Ledger's `STOREFRONT_SHARED_SECRET`), and which keys a service asks for that its secret lacks. Next: `m` to pair two settings by hand, for a shared secret changed on one side only; `v` on the Service screen. Later: one service across every profile, with equal values given the same letter (`A A A B A`). | No. You pick the two services. |
 | 7 | Who changed what | CloudTrail write actions, newest first, production in red, shared keys marked. | No |
 | 8 | Risks and cost | Security gaps, image scan results, unused resources, this month's cost by product and environment. | No. Cost by product does. |
 | 9 | Command palette | Press `:` and type a few letters to jump anywhere. Saved views live here. | No |
@@ -82,19 +82,18 @@ flowchart LR
 
     diff["5 · Settings diff<br/>two services side by side"]
     diff -->|"p"| diff_pick["Pick another service"]
+    diff -->|"v, then y"| wiring["6 · Wiring check<br/>secrets read, values compared"]
 
     home -->|"enter on a needs-attention item"| checks
     palette["9 · Command palette (:)"] -->|"enter"| checks
 
     subgraph checks ["Reached from Home or the palette"]
         watch["4 · Deploy watch"]
-        wiring["6 · Wiring check"]
         changes["7 · Who changed what"]
         risks["8 · Risks and cost"]
     end
 
     watch -->|"l"| logs
-    wiring -->|"enter"| wiring_sides["The two sides of one rule"]
     changes -->|"enter"| change_event["Full CloudTrail event"]
     risks -->|"enter"| risk_detail["Details and how to fix"]
 ```
@@ -125,7 +124,11 @@ instance, so the same two views fit.
   comes later, needs a typed confirmation, and may never be allowed against production.
 - **No secret values on screen, in logs, or in exports.** Reading a secret's key names means reading
   the secret. Binnacle reads it, keeps only the key names and fingerprints, and drops the values at
-  once.
+  once. Only the Wiring check does this, only on `v`, and only after the user says yes to the list
+  of secrets it will read. Each secret is read once, at most 5 at a time. Fingerprints use a key
+  made fresh each run, so they mean nothing after Binnacle quits. This needs
+  `secretsmanager:GetSecretValue` (or `ssm:GetParameter`), plus `kms:Decrypt` for a secret with its
+  own KMS key; a secret that cannot be read says so on its row.
 - **Ask only for the fields it shows.** Some AWS calls return environment values in full (for
   example, Amplify's app list). Binnacle requests only the fields it displays.
 - **Show profile, account, and region on every screen.**
@@ -157,7 +160,7 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
 
 Tools that may already cover part of this: `e1s` (a terminal app for ECS), Steampipe (query AWS
 with SQL), and `aws logs tail`. Build what they don't do. What sets Binnacle apart: the settings
-diff with fingerprints, wiring rules, the product view across services, and Command behind this.
+diff with fingerprints, the Wiring check, the product view across services, and Command behind this.
 
 ## Before publishing
 

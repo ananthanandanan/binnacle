@@ -3,8 +3,10 @@
 //
 // It never keeps a value that may be secret:
 //
-//   - A secret from Secrets Manager or Parameter Store is known only by
-//     where it comes from. Binnacle never reads its value.
+//   - A secret from Secrets Manager or Parameter Store is known by where
+//     it comes from. Its value is read only when the user asks (v on the
+//     Settings diff), and then only its fingerprint is kept (see package
+//     secrets).
 //   - A plain value whose name or text looks like a secret (API_KEY, a
 //     private key, an AWS key) keeps only a fingerprint.
 //   - A password inside a URL is replaced with "•••".
@@ -46,6 +48,27 @@ type Setting struct {
 	Value     string // Plain only: the value, with any URL password hidden
 	FP        string // Plain and Hidden: the fingerprint of the value, to compare
 	From      Ref    // Secret only: where the value comes from
+	Read      Read   // Secret only: what reading the secret found
+}
+
+// Read is what reading a Secret setting's secret found. The zero Read
+// means it was not read.
+type Read struct {
+	Done    bool
+	FP      string // the fingerprint of the value the setting gets
+	Missing bool   // the JSON key the setting asks for is not in the secret
+	Err     string // why the secret could not be read, in a few words
+}
+
+// known is the fingerprint of the value s gets, if Binnacle knows it.
+func known(s *Setting) (string, bool) {
+	if s.Kind != Secret {
+		return s.FP, true
+	}
+	if !s.Read.Done || s.Read.Missing || s.Read.Err != "" {
+		return "", false
+	}
+	return s.Read.FP, true
 }
 
 // Ref is where a secret's value comes from.
@@ -55,6 +78,13 @@ type Ref struct {
 	Account string // "" when not in the reference
 	Name    string // the secret or parameter name
 	Key     string // Secrets Manager only: the JSON key inside the secret; "" for all of it
+
+	// ID is what to ask AWS for: the secret's ARN without the JSON key, the
+	// parameter's ARN, or the parameter's name.
+	ID string
+	// Stage and Version pin a Secrets Manager version; "" for the current
+	// one.
+	Stage, Version string
 }
 
 // String is the reference in short: "Secrets Manager storefront/prod →
@@ -155,21 +185,28 @@ func hideURLPassword(value string) string {
 //	NAME (a Parameter Store name in the same account and region)
 func ParseRef(valueFrom string) Ref {
 	if !strings.HasPrefix(valueFrom, "arn:") {
-		return Ref{Store: "Parameter Store", Name: valueFrom}
+		return Ref{Store: "Parameter Store", Name: valueFrom, ID: valueFrom}
 	}
 	parts := strings.Split(valueFrom, ":")
 	if len(parts) < 6 {
-		return Ref{Store: "unknown", Name: valueFrom}
+		return Ref{Store: "unknown", Name: valueFrom, ID: valueFrom}
 	}
-	r := Ref{Region: parts[3], Account: parts[4]}
+	r := Ref{Region: parts[3], Account: parts[4], ID: valueFrom}
 	switch parts[2] {
 	case "secretsmanager":
 		r.Store = "Secrets Manager"
+		r.ID = strings.Join(parts[:min(7, len(parts))], ":")
 		if len(parts) > 6 {
 			r.Name = parts[6]
 		}
 		if len(parts) > 7 {
 			r.Key = parts[7]
+		}
+		if len(parts) > 8 {
+			r.Stage = parts[8]
+		}
+		if len(parts) > 9 {
+			r.Version = parts[9]
 		}
 	case "ssm":
 		r.Store = "Parameter Store"

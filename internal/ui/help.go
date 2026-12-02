@@ -49,6 +49,7 @@ var helpFor = map[screen][]helpKey{
 	screenDiff: {
 		{"↑ ↓  k j", "move between settings"},
 		{"g  G", "first, last setting"},
+		{"v", "check values: read the secrets and compare them (asks first)"},
 		{"h", "hide or show settings that are the same"},
 		{"p", "pick another service to compare with"},
 		{"c", "copy the commands that read both services"},
@@ -79,7 +80,7 @@ var helpNotes = map[screen]string{
 	screenService: fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again.", int(cache.TTL.Seconds())),
 	screenLogs:    "Log lines stay in memory and on screen only. They are never written to a file.",
 	screenPick:    "Compare with a service in any profile, for example staging with production.",
-	screenDiff:    "Secret values are never read. For secrets, Binnacle compares where the value is stored, not the value itself: \"other secret\" means two different secrets, which may still hold the same value. Plain text that looks secret shows only a fingerprint, made with a key that changes every run.",
+	screenDiff:    "Secrets are read only when you press v and then y. Each secret is read once, turned into fingerprints with a key that changes every run, and dropped at once: values are never shown or saved. Before that, \"other secret\" means two different secrets, which may still hold the same value. Plain text that looks secret shows only a fingerprint.",
 }
 
 // canHelp reports whether ? should open the help now. Not on the picker,

@@ -22,7 +22,7 @@ func demoOn(t *testing.T, profile string) App {
 			p = i
 		}
 	}
-	m, _ := NewApp(demo.Profiles()).WithLookup(demo.Lookup).WithList(demo.List).WithDetail(demo.Detail).
+	m, _ := NewApp(demo.Profiles()).WithLookup(demo.Lookup).WithList(demo.List).WithDetail(demo.Detail).WithSecrets(demo.Secret).
 		Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	a := m.(App)
 	for range p {
@@ -115,7 +115,7 @@ func TestDiffCopyAndHelp(t *testing.T) {
 
 	a, _ = press(t, a, runes("?"))
 	view := a.View().Content
-	if !a.help || !strings.Contains(view, "Keys on the Settings diff") || !strings.Contains(view, "never read") {
+	if !a.help || !strings.Contains(view, "Keys on the Settings diff") || !strings.Contains(view, "never shown") {
 		t.Errorf("? on the diff:\n%s", view)
 	}
 	checkFits(t, "diff help", view)

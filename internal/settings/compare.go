@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"fmt"
 	"sort"
 )
 
@@ -21,6 +22,26 @@ type Row struct {
 	Result      Result
 	Note        string // a few words, like "same secret in both"
 	Warn        bool   // worth a look even when the values are the same
+	// Match names a setting on the other side, under another name, with
+	// the same value: "STOREFRONT_SHARED_SECRET on the right". Only for
+	// secrets and hidden values, and only when the row is not the same.
+	Match string
+}
+
+// KeyMissing reports whether a side asks for a JSON key that its secret
+// does not have.
+func (r Row) KeyMissing() bool {
+	return (r.Left != nil && r.Left.Read.Missing) || (r.Right != nil && r.Right.Read.Missing)
+}
+
+// ReadErr is why a side's secret could not be read, or "".
+func (r Row) ReadErr() string {
+	for _, s := range []*Setting{r.Left, r.Right} {
+		if s != nil && s.Read.Err != "" {
+			return s.Read.Err
+		}
+	}
+	return ""
 }
 
 // Compare puts the settings of two services side by side. Rows that need a
@@ -65,6 +86,7 @@ func Compare(left, right []Setting) []Row {
 		judge(&r)
 		out = append(out, r)
 	}
+	matchAcross(out, left, right)
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Warn != out[j].Warn {
 			return out[i].Warn
@@ -91,21 +113,109 @@ func judge(r *Row) {
 		r.Result = LeftOnly
 	case l == nil:
 		r.Result = RightOnly
-	case l.Kind == Secret && rt.Kind == Secret:
-		if SameRef(l.From, rt.From) {
-			r.Result, r.Note, r.Warn = Same, "same secret in both", true
-		} else {
-			r.Result, r.Note = Different, "different secrets. Their values are not read, so they may still match."
-		}
-	case l.Kind == Secret || rt.Kind == Secret:
-		r.Result, r.Note, r.Warn = Different, "secret on one side, plain text on the other", true
-	case l.FP == rt.FP:
-		r.Result = Same
-		if l.Kind == Hidden {
-			r.Note, r.Warn = "same value in both", true
-		}
 	default:
-		r.Result = Different
+		r.Result, r.Note, r.Warn = both(l, rt)
+	}
+	// A missing key stops the service from starting, so it says so above
+	// anything else.
+	for _, s := range []*Setting{l, rt} {
+		if s != nil && s.Read.Missing {
+			r.Note, r.Warn = "key "+s.From.Key+" is not in secret "+s.From.ShortName(), true
+			if r.Result == Same {
+				r.Result = Different
+			}
+		}
+	}
+}
+
+// both judges a row that has a setting on each side.
+func both(l, r *Setting) (Result, string, bool) {
+	lfp, lok := known(l)
+	rfp, rok := known(r)
+	read := lok && rok
+	switch {
+	case l.Kind == Secret && r.Kind == Secret:
+		switch {
+		case SameRef(l.From, r.From):
+			return Same, "same secret in both", true
+		case read && lfp == rfp:
+			return Same, "different secrets, same value", false
+		case read:
+			return Different, "different secrets, different values", false
+		case l.Read.Err != "":
+			return Different, "could not read the left secret: " + l.Read.Err, false
+		case r.Read.Err != "":
+			return Different, "could not read the right secret: " + r.Read.Err, false
+		}
+		return Different, "different secrets. Their values are not read, so they may still match", false
+	case l.Kind == Secret || r.Kind == Secret:
+		const note = "secret on one side, plain text on the other"
+		switch {
+		case read && lfp == rfp:
+			return Same, note + ", same value", true
+		case read:
+			return Different, note + ", different values", true
+		}
+		return Different, note, true
+	case lfp == rfp:
+		if l.Kind == Hidden {
+			return Same, "same value in both", true
+		}
+		return Same, "", false
+	}
+	return Different, "", false
+}
+
+// matchAcross finds, for each row that is not the same, a setting on the
+// other side with another name but the same value. Shared secrets often
+// have a different name on each side: Storefront's LEDGER_SHARED_SECRET is
+// Ledger's STOREFRONT_SHARED_SECRET. Plain values are left out: "true" or
+// "8080" would match all over.
+func matchAcross(rows []Row, left, right []Setting) {
+	byFP := func(list []Setting) map[string][]*Setting {
+		m := map[string][]*Setting{}
+		for i := range list {
+			s := &list[i]
+			if fp, ok := known(s); ok && s.Kind != Plain {
+				m[fp] = append(m[fp], s)
+			}
+		}
+		return m
+	}
+	onLeft, onRight := byFP(left), byFP(right)
+	find := func(s, self *Setting, other map[string][]*Setting, side string) string {
+		if s == nil || s.Kind == Plain {
+			return ""
+		}
+		fp, ok := known(s)
+		if !ok {
+			return ""
+		}
+		var names []string
+		for _, o := range other[fp] {
+			if o != self && o.Name != s.Name {
+				names = append(names, o.Name)
+			}
+		}
+		if len(names) == 0 {
+			return ""
+		}
+		sort.Strings(names)
+		text := names[0] + " on the " + side
+		if len(names) > 1 {
+			text += fmt.Sprintf(" (and %d more)", len(names)-1)
+		}
+		return text
+	}
+	for i := range rows {
+		r := &rows[i]
+		if r.Result == Same || r.KeyMissing() {
+			continue
+		}
+		r.Match = find(r.Left, r.Right, onRight, "right")
+		if r.Match == "" {
+			r.Match = find(r.Right, r.Left, onLeft, "left")
+		}
 	}
 }
 

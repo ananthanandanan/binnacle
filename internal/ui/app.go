@@ -14,6 +14,7 @@ import (
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 	"github.com/ananthanandanan/binnacle/internal/cache"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
+	"github.com/ananthanandanan/binnacle/internal/secrets"
 )
 
 // screen says which screen is showing.
@@ -80,7 +81,9 @@ type App struct {
 	svc     serviceView // the Service screen
 	logs    logView     // the Logs screen
 	diff    diffView    // the pick and Settings diff screens
-	help    bool        // showing the keys for the current screen
+	// readSecret reads a secret for the Wiring check (v on the diff).
+	readSecret secrets.ReadFunc
+	help       bool // showing the keys for the current screen
 }
 
 // barStyle is the style of the top bar. The blue is a bit lighter on a light
@@ -229,6 +232,12 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case rightMsg:
 		if a.screen == screenDiff && msg.profile == a.diff.rightFrom && sameService(msg.target, a.diff.right) {
 			a = a.loadedRight(msg)
+		}
+		return a, nil
+
+	case secretsMsg:
+		if a.screen == screenDiff && a.diff.waiting && msg.profile == a.diff.rightFrom && sameService(msg.target, a.diff.right) {
+			a = a.loadedSecrets(msg)
 		}
 		return a, nil
 

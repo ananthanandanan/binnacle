@@ -61,14 +61,18 @@ func TestFingerprint(t *testing.T) {
 }
 
 func TestParseRef(t *testing.T) {
+	const sm = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:"
+	const param = "arn:aws:ssm:eu-west-1:123456789012:parameter/storefront/prod/db-host"
 	for in, want := range map[string]Ref{
-		"arn:aws:secretsmanager:eu-west-1:123456789012:secret:storefront/prod-AbC123:MAPS_API_KEY::": {
-			"Secrets Manager", "eu-west-1", "123456789012", "storefront/prod-AbC123", "MAPS_API_KEY"},
-		"arn:aws:secretsmanager:eu-west-1:123456789012:secret:storefront/prod": {
-			"Secrets Manager", "eu-west-1", "123456789012", "storefront/prod", ""},
-		"arn:aws:ssm:eu-west-1:123456789012:parameter/storefront/prod/db-host": {
-			"Parameter Store", "eu-west-1", "123456789012", "/storefront/prod/db-host", ""},
-		"/storefront/prod/db-host": {"Parameter Store", "", "", "/storefront/prod/db-host", ""},
+		sm + "storefront/prod-AbC123:MAPS_API_KEY::": {Store: "Secrets Manager", Region: "eu-west-1",
+			Account: "123456789012", Name: "storefront/prod-AbC123", Key: "MAPS_API_KEY", ID: sm + "storefront/prod-AbC123"},
+		sm + "storefront/prod": {Store: "Secrets Manager", Region: "eu-west-1",
+			Account: "123456789012", Name: "storefront/prod", ID: sm + "storefront/prod"},
+		sm + "storefront/prod:K:AWSPREVIOUS:": {Store: "Secrets Manager", Region: "eu-west-1",
+			Account: "123456789012", Name: "storefront/prod", Key: "K", Stage: "AWSPREVIOUS", ID: sm + "storefront/prod"},
+		param: {Store: "Parameter Store", Region: "eu-west-1", Account: "123456789012",
+			Name: "/storefront/prod/db-host", ID: param},
+		"/storefront/prod/db-host": {Store: "Parameter Store", Name: "/storefront/prod/db-host", ID: "/storefront/prod/db-host"},
 	} {
 		if got := ParseRef(in); got != want {
 			t.Errorf("ParseRef(%q)\n got %+v\nwant %+v", in, got, want)
@@ -151,7 +155,7 @@ func TestCompare(t *testing.T) {
 	check("LOG_LEVEL", Same, false, "")
 	check("NOTIFICATIONS_ENABLED", Different, false, "")
 	check("MAPS_API_KEY", Same, true, "same secret in both")
-	check("FIELD_KEY", Different, false, "different secrets. Their values are not read, so they may still match.")
+	check("FIELD_KEY", Different, false, "different secrets. Their values are not read, so they may still match")
 	check("WEBHOOK_SECRET", Same, true, "same value in both")
 	check("SMS_PROVIDER", LeftOnly, false, "")
 	check("LEDGER_URL", RightOnly, false, "")
@@ -169,5 +173,82 @@ func TestCompareByContainer(t *testing.T) {
 	rows := Compare(left, right)
 	if len(rows) != 2 || rows[0].Name != "app › PORT" || rows[0].Result != Same || rows[1].Result != LeftOnly {
 		t.Errorf("got %+v", rows)
+	}
+}
+
+// read marks a secret setting as read, with the value it gets.
+func read(s Setting, value string) Setting {
+	s.Read = Read{Done: true, FP: Fingerprint(value)}
+	return s
+}
+
+func TestCompareRead(t *testing.T) {
+	sm := func(account, name, key string) string {
+		return "arn:aws:secretsmanager:eu-west-1:" + account + ":secret:" + name + ":" + key + "::"
+	}
+	missing := FromSecret("app", "NEW_FEATURE_KEY", sm("234567890123", "ledger/staging-St3c4D", "NEW_FEATURE_KEY"))
+	missing.Read = Read{Done: true, Missing: true}
+	noAccess := FromSecret("app", "MAPS_API_KEY", sm("345678901234", "storefront/prod-Pr5e6F", "MAPS_API_KEY"))
+	noAccess.Read = Read{Done: true, Err: "no access"}
+	left := []Setting{
+		read(FromSecret("app", "DB_PASSWORD", sm("234567890123", "ledger/staging-St3c4D", "DB_PASSWORD")), "pw-a"),
+		read(FromSecret("app", "MAPS_KEY", sm("234567890123", "ledger/staging-St3c4D", "MAPS_KEY")), "maps"),
+		read(FromSecret("app", "LEDGER_SHARED_SECRET", sm("234567890123", "storefront/staging-St3c4D", "LEDGER_SHARED_SECRET")), "shared"),
+		read(FromSecret("app", "SIGNING_KEY", sm("234567890123", "ledger/staging-St3c4D", "SIGNING_KEY")), "sign"),
+		missing,
+		noAccess,
+		FromPlain("app", "PORT", "8080"),
+	}
+	right := []Setting{
+		read(FromSecret("app", "DB_PASSWORD", sm("345678901234", "ledger/prod-Pr5e6F", "DB_PASSWORD")), "pw-b"),
+		read(FromSecret("app", "MAPS_KEY", sm("345678901234", "ledger/prod-Pr5e6F", "MAPS_KEY")), "maps"),
+		read(FromSecret("app", "STOREFRONT_SHARED_SECRET", sm("345678901234", "ledger/prod-Pr5e6F", "STOREFRONT_SHARED_SECRET")), "shared"),
+		FromPlain("app", "SIGNING_KEY", "sign"),
+		read(FromSecret("app", "MAPS_API_KEY", sm("345678901234", "storefront/prod-Pr5e6F", "MAPS_API_KEY")), "maps"),
+		FromPlain("app", "PORT", "8080"),
+		FromPlain("app", "OTHER_PORT", "8080"),
+	}
+	got := map[string]Row{}
+	for _, r := range Compare(left, right) {
+		got[r.Name] = r
+	}
+	for _, tc := range []struct {
+		name  string
+		res   Result
+		warn  bool
+		note  string
+		match string
+	}{
+		{"DB_PASSWORD", Different, false, "different secrets, different values", ""},
+		{"MAPS_KEY", Same, false, "different secrets, same value", ""},
+		{"LEDGER_SHARED_SECRET", LeftOnly, false, "", "STOREFRONT_SHARED_SECRET on the right"},
+		{"STOREFRONT_SHARED_SECRET", RightOnly, false, "", "LEDGER_SHARED_SECRET on the left"},
+		{"SIGNING_KEY", Same, true, "secret on one side, plain text on the other, same value", ""},
+		{"NEW_FEATURE_KEY", LeftOnly, true, "key NEW_FEATURE_KEY is not in secret ledger/staging", ""},
+		// Same ref on both sides: the value is the same even if one side
+		// cannot read it.
+		{"MAPS_API_KEY", Same, true, "same secret in both", ""},
+		// Plain values never match across names.
+		{"PORT", Same, false, "", ""},
+		{"OTHER_PORT", RightOnly, false, "", ""},
+	} {
+		r, ok := got[tc.name]
+		if !ok {
+			t.Fatalf("no row %s", tc.name)
+		}
+		if r.Result != tc.res || r.Warn != tc.warn || r.Note != tc.note || r.Match != tc.match {
+			t.Errorf("%s: got %v warn=%v %q match %q; want %v warn=%v %q match %q",
+				tc.name, r.Result, r.Warn, r.Note, r.Match, tc.res, tc.warn, tc.note, tc.match)
+		}
+	}
+	if !got["NEW_FEATURE_KEY"].KeyMissing() || got["DB_PASSWORD"].KeyMissing() {
+		t.Error("KeyMissing")
+	}
+
+	// A secret that cannot be read says why.
+	l := []Setting{noAccess}
+	r := []Setting{read(FromSecret("app", "MAPS_API_KEY", sm("234567890123", "storefront/staging-St3c4D", "MAPS_API_KEY")), "maps")}
+	if row := Compare(l, r)[0]; row.ReadErr() != "no access" || row.Note != "could not read the left secret: no access" {
+		t.Errorf("read error: %+v", row)
 	}
 }

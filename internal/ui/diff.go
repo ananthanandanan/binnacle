@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/ananthanandanan/binnacle/internal/awscfg"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
+	"github.com/ananthanandanan/binnacle/internal/secrets"
 	"github.com/ananthanandanan/binnacle/internal/settings"
 )
 
@@ -38,6 +40,12 @@ type diffView struct {
 	hideSame    bool
 	at          int // the picked row, counted in shownRows
 	note        string
+
+	// The Wiring check: v reads the secrets on screen to compare values.
+	asking  []secrets.Need // the secrets v will read, while it asks y or n
+	waiting bool           // reading secrets
+	found   secrets.Found  // what reading gave; nil before v
+	read    int            // how many secrets were read
 }
 
 // pickListMsg is the list of services for the pick screen.
@@ -53,6 +61,25 @@ type rightMsg struct {
 	target  inventory.Service
 	detail  inventory.Detail
 	err     error
+}
+
+// secretsMsg is what reading the secrets on the diff gave.
+type secretsMsg struct {
+	profile string // the right side's profile
+	target  inventory.Service
+	found   secrets.Found
+	read    int
+}
+
+// secretsTimeout is how long reading every secret on the diff may take.
+const secretsTimeout = 30 * time.Second
+
+// WithSecrets sets how the Wiring check reads a secret. main passes
+// secrets.Read; demo mode passes made-up ones. Without it, v says reading
+// is turned off.
+func (a App) WithSecrets(f secrets.ReadFunc) App {
+	a.readSecret = f
+	return a
 }
 
 // profileNames is every profile in the picker, in order.
@@ -220,9 +247,62 @@ func (a App) loadedRight(msg rightMsg) App {
 	d.reading = false
 	d.rightDetail, d.rightErr = msg.detail, msg.err
 	if msg.err == nil {
-		d.rows = settings.Compare(a.svc.detail.Settings, msg.detail.Settings)
+		d.rows = a.compare()
 	}
 	d.at = 0
+	return a
+}
+
+// compare puts both sides side by side, with what reading their secrets
+// found, if they were read.
+func (a App) compare() []settings.Row {
+	left, right := a.svc.detail.Settings, a.diff.rightDetail.Settings
+	if a.diff.found != nil {
+		left = secrets.Apply(a.profile.Name, left, a.diff.found)
+		right = secrets.Apply(a.diff.rightFrom, right, a.diff.found)
+	}
+	return settings.Compare(left, right)
+}
+
+// needs is the secrets both sides come from, each once.
+func (a App) needs() []secrets.Need {
+	return secrets.Unique(append(secrets.Needs(a.profile.Name, a.svc.detail.Settings),
+		secrets.Needs(a.diff.rightFrom, a.diff.rightDetail.Settings)...))
+}
+
+// readSecrets reads the secrets the user said yes to.
+func (a App) readSecrets(needs []secrets.Need) (App, tea.Cmd) {
+	d := &a.diff
+	d.asking, d.waiting = nil, true
+	read, profile, target := a.readSecret, d.rightFrom, d.right
+	return a, func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), secretsTimeout)
+		defer cancel()
+		return secretsMsg{profile: profile, target: target, found: secrets.ReadAll(ctx, needs, read), read: len(needs)}
+	}
+}
+
+// loadedSecrets compares again with the values read.
+func (a App) loadedSecrets(msg secretsMsg) App {
+	d := &a.diff
+	d.waiting, d.found, d.read = false, msg.found, msg.read
+	d.rows, d.at = a.compare(), 0
+	return a
+}
+
+// askRead starts the Wiring check: it lists the secrets v would read and
+// waits for y or n.
+func (a App) askRead() App {
+	d := &a.diff
+	needs := a.needs()
+	switch {
+	case a.readSecret == nil:
+		d.note = "Reading secrets is turned off."
+	case len(needs) == 0:
+		d.note = "No setting here comes from a secret, so there is nothing to read."
+	default:
+		d.asking = needs
+	}
 	return a
 }
 
@@ -255,16 +335,31 @@ func (a App) updateDiff(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	d := &a.diff
 	d.note = ""
 	n := len(d.shownRows())
+	if d.asking != nil {
+		switch msg.String() {
+		case "q":
+			return a, tea.Quit
+		case "y":
+			return a.readSecrets(d.asking)
+		case "n", "esc":
+			d.asking = nil
+		}
+		return a, nil
+	}
 	switch msg.String() {
 	case "q":
 		return a, tea.Quit
+	case "v":
+		if !d.reading && !d.waiting && d.rightErr == nil {
+			a = a.askRead()
+		}
 	case "esc":
 		a.screen = screenService
 		a.diff = diffView{}
 	case "p":
 		return a.openPick()
 	case "r":
-		if !d.reading {
+		if !d.reading && !d.waiting {
 			return a.openDiff(d.rightFrom, d.right, true)
 		}
 	case "h":
@@ -385,12 +480,21 @@ func (a App) diffBody() string {
 	top = append(top,
 		boldStyle.Render(ansi.Truncate(head, width, "…")),
 		hintStyle.Render(ansi.Truncate("left  "+a.svc.target.Name+" ("+a.profile.Name+")   right  "+d.right.Name+" ("+d.rightFrom+")", width, "…")),
-		"",
 	)
+	if d.found != nil {
+		top = append(top, ansi.Truncate(a.readSummary(), width, "…"))
+	}
+	top = append(top, "")
 
 	shown := d.shownRows()
 	var below []string
-	if len(shown) > 0 {
+	switch {
+	case d.asking != nil:
+		below = append(below, "")
+		below = append(below, a.askLines(width)...)
+	case d.waiting:
+		below = append(below, "", fmt.Sprintf("Reading %d secrets…", len(a.needs())))
+	case len(shown) > 0:
 		below = append(below, "")
 		below = append(below, a.rowDetail(shown[min(d.at, len(shown)-1)], width)...)
 	}
@@ -401,7 +505,13 @@ func (a App) diffBody() string {
 	if d.note != "" {
 		below = append(below, "", ansi.Truncate(d.note, width, "…"))
 	}
-	keys = "↑↓ move · h hide same · p pick other · c copy · esc back · ? help · q quit"
+	keys = "v check values · h hide same · p pick · c copy · esc back · ? help · q quit"
+	switch {
+	case d.asking != nil:
+		keys = "y read · n cancel · q quit"
+	case d.waiting:
+		keys = "esc back · q quit"
+	}
 	below = append(below, "", hintStyle.Render(ansi.Truncate(keys, width, "…")))
 
 	room := max(3, a.height-1-2-len(top)-1-len(below)) // top bar, padding, header row
@@ -431,17 +541,29 @@ func (a App) diffBody() string {
 
 // resultText is the short result for the table.
 func (a App) resultText(r settings.Row) string {
+	bothSecret := r.Left != nil && r.Right != nil && r.Left.Kind == settings.Secret && r.Right.Kind == settings.Secret
+	bothRead := r.Left != nil && r.Right != nil && r.Left.Read.Done && r.Right.Read.Done
 	switch {
-	case r.Result == settings.Same && r.Warn && r.Left.Kind == settings.Secret:
+	case r.KeyMissing():
+		return a.colored("✘ key missing", colorBad)
+	case r.Result == settings.Same && r.Warn && bothSecret:
 		return a.colored("! same secret", colorWarn)
+	case r.Warn && r.Left.Kind != r.Right.Kind:
+		return a.colored("! secret / plain", colorWarn)
 	case r.Result == settings.Same && r.Warn:
 		return a.colored("! same value", colorWarn)
+	case r.Result == settings.Same && bothSecret:
+		return a.colored("=", colorGood) + " same value"
 	case r.Result == settings.Same:
 		return a.colored("=", colorGood) + " same"
-	case r.Warn:
-		return a.colored("! secret / plain", colorWarn)
-	case r.Result == settings.Different && r.Left.Kind == settings.Secret && r.Right.Kind == settings.Secret:
-		// The values are never read, so only the sources are known to differ.
+	case r.Match != "":
+		return a.colored("↔", colorGood) + " other name"
+	case r.ReadErr() != "":
+		return a.colored("?", colorInfo) + " cannot read"
+	case r.Result == settings.Different && bothSecret && bothRead:
+		return a.colored("≠", colorAccent) + " value differs"
+	case r.Result == settings.Different && bothSecret:
+		// The values are not read, so only the sources are known to differ.
 		return a.colored("≠", colorAccent) + " other secret"
 	case r.Result == settings.Different:
 		return a.colored("≠", colorAccent) + " different"
@@ -449,6 +571,93 @@ func (a App) resultText(r settings.Row) string {
 		return a.colored("◀", colorInfo) + " left only"
 	}
 	return a.colored("▶", colorInfo) + " right only"
+}
+
+// readSummary is the line under the header once secrets were read.
+func (a App) readSummary() string {
+	var same, diff, missing, cannot int
+	pairs := map[[2]string]bool{} // a pair under two names shows on two rows
+	for _, r := range a.diff.rows {
+		if (r.Left == nil || r.Left.Kind != settings.Secret) && (r.Right == nil || r.Right.Kind != settings.Secret) {
+			continue
+		}
+		switch {
+		case r.KeyMissing():
+			missing++
+		case r.Match != "":
+			other, _, _ := strings.Cut(r.Match, " ")
+			pair := [2]string{r.Name, other}
+			if pair[0] > pair[1] {
+				pair = [2]string{other, r.Name}
+			}
+			pairs[pair] = true
+		case r.ReadErr() != "" && r.Result != settings.Same:
+			cannot++
+		case r.Left == nil || r.Right == nil:
+		case r.Result == settings.Same:
+			same++
+		default:
+			diff++
+		}
+	}
+	parts := []string{fmt.Sprintf("Read %d secrets: %d same value", a.diff.read, same), fmt.Sprintf("%d different", diff)}
+	if len(pairs) > 0 {
+		parts = append(parts, fmt.Sprintf("%d same under another name", len(pairs)))
+	}
+	if missing > 0 {
+		parts = append(parts, a.colored(fmt.Sprintf("%d key missing", missing), colorBad))
+	}
+	if cannot > 0 {
+		parts = append(parts, fmt.Sprintf("%d cannot read", cannot))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// askLines is the question v asks before reading: which secrets, with
+// which profile.
+func (a App) askLines(width int) []string {
+	needs := a.diff.asking
+	per := map[string]int{}
+	var order []string
+	for _, n := range needs {
+		if per[n.Profile] == 0 {
+			order = append(order, n.Profile)
+		}
+		per[n.Profile]++
+	}
+	var counts []string
+	for _, p := range order {
+		counts = append(counts, fmt.Sprintf("%d in %s", per[p], p))
+	}
+	settingsN := 0
+	for _, r := range a.diff.rows {
+		for _, s := range []*settings.Setting{r.Left, r.Right} {
+			if s != nil && s.Kind == settings.Secret {
+				settingsN++
+			}
+		}
+	}
+	q := fmt.Sprintf("Read %d secrets (%s) to check %d settings?", len(needs), strings.Join(counts, ", "), settingsN)
+	out := wrap(q, width, "", boldStyle)
+	profW := 0
+	for _, p := range order {
+		profW = max(profW, len(p))
+	}
+	const most = 4
+	for i, n := range needs {
+		if i == most {
+			out = append(out, hintStyle.Render(fmt.Sprintf("  …and %d more", len(needs)-most)))
+			break
+		}
+		call := "secretsmanager get-secret-value"
+		if n.Ref.Store == "Parameter Store" {
+			call = "ssm get-parameter"
+		}
+		line := "  " + n.Profile + strings.Repeat(" ", profW-len(n.Profile)) + "  " + call + "  " + n.Ref.ShortName()
+		out = append(out, ansi.Truncate(line, width, "…"))
+	}
+	out = append(out, hintStyle.Render(ansi.Truncate("Values are never shown or saved. Only fingerprints are kept.", width, "…")))
+	return out
 }
 
 // cellText is one side of a row in at most w columns, for the table. A
@@ -495,7 +704,7 @@ func (a App) diffTable(rows []settings.Row, width, room int) string {
 			s = ansi.Truncate(s, w, "…")
 			return s + strings.Repeat(" ", w-ansi.StringWidth(s))
 		}
-		return cell(name, nameW) + "  " + cell(left, valueW) + "  " + cell(right, valueW) + "  " + result
+		return cell(name, nameW) + "  " + cell(left, valueW) + "  " + cell(right, valueW) + "  " + ansi.Truncate(result, resultW, "…")
 	}
 
 	var b strings.Builder
@@ -508,7 +717,18 @@ func (a App) diffTable(rows []settings.Row, width, room int) string {
 	end := min(len(rows), start+room)
 	for i := start; i < end; i++ {
 		r := rows[i]
-		text := line(r.Name, cellText(r.Left, valueW), cellText(r.Right, valueW), a.resultText(r))
+		left, right := cellText(r.Left, valueW), cellText(r.Right, valueW)
+		// A setting on one side only, whose value the other side has under
+		// another name: show that name in the empty cell.
+		if name, _, ok := strings.Cut(r.Match, " on the "); ok {
+			switch {
+			case r.Left == nil:
+				left = "= " + name
+			case r.Right == nil:
+				right = "= " + name
+			}
+		}
+		text := line(r.Name, left, right, a.resultText(r))
 		if i == at {
 			b.WriteString(a.colored("› ", colorAccent) + boldStyle.Render(text) + "\n")
 		} else {
@@ -533,6 +753,14 @@ func (a App) rowDetail(r settings.Row, width int) []string {
 			if s.From.Account != "" {
 				text += " · account " + s.From.Account
 			}
+			switch {
+			case s.Read.Missing:
+				text += " · key not in the secret"
+			case s.Read.Err != "":
+				text += " · cannot read: " + s.Read.Err
+			case s.Read.Done:
+				text += " · fingerprint " + settings.Short(s.Read.FP)
+			}
 		case s.Kind == settings.Hidden:
 			text = "plain text that looks secret · fingerprint " + settings.Short(s.FP)
 		default:
@@ -545,12 +773,39 @@ func (a App) rowDetail(r settings.Row, width int) []string {
 	out := []string{boldStyle.Render(ansi.Truncate(r.Name, width, "…"))}
 	out = append(out, side("left ", r.Left)...)
 	out = append(out, side("right", r.Right)...)
-	if r.Note != "" {
+	note := r.Note
+	switch {
+	case r.KeyMissing():
+		note += " → " + a.missingEffect(r)
+	case r.Match != "":
+		note = "same value as " + r.Match
+	}
+	if note != "" {
 		mark := hintStyle.Render("  note   ")
-		if r.Warn {
+		switch {
+		case r.KeyMissing():
+			mark = "  " + a.colored("✘", colorBad) + "      "
+		case r.Match != "":
+			mark = "  " + a.colored("↔", colorGood) + "      "
+		case r.Warn:
 			mark = "  " + a.colored("!", colorWarn) + "      "
 		}
-		out = append(out, ansi.Truncate(mark+r.Note+".", width, "…"))
+		lines := wrap(note+".", width, "         ", lipgloss.NewStyle())
+		lines[0] = mark + strings.TrimLeft(lines[0], " ")
+		out = append(out, lines...)
 	}
 	return out
+}
+
+// missingEffect is what a missing key does to the service that asks for
+// it.
+func (a App) missingEffect(r settings.Row) string {
+	kind := a.svc.target.Kind
+	if r.Left == nil || !r.Left.Read.Missing {
+		kind = a.diff.right.Kind
+	}
+	if kind == inventory.KindAppRunner {
+		return "the next deploy will fail"
+	}
+	return "no new task will start"
 }
