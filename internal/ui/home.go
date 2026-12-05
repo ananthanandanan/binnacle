@@ -30,6 +30,7 @@ type home struct {
 // servicesMsg is the answer to a list, for one profile.
 type servicesMsg struct {
 	profile string
+	region  string // the region picked with :region, if any
 	snap    inventory.Snapshot
 	err     error
 }
@@ -39,18 +40,18 @@ func (h home) reset() home { return home{list: h.list} }
 
 // listCmd reads the services in the background. The answer comes back to
 // Update as a servicesMsg. fresh skips answers kept in the cache.
-func (h home) listCmd(profile string, fresh bool) tea.Cmd {
-	list := h.list
+func (h home) listCmd(pin regionPin, fresh bool) tea.Cmd {
+	profile, region, list := pin.profile, pin.region, pin.list(h.list)
 	if list == nil {
 		return func() tea.Msg {
-			return servicesMsg{profile: profile, err: errors.New("service list is turned off")}
+			return servicesMsg{profile: profile, region: region, err: errors.New("service list is turned off")}
 		}
 	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
 		snap, err := list(cacheContext(ctx, fresh), profile)
-		return servicesMsg{profile: profile, snap: snap, err: err}
+		return servicesMsg{profile: profile, region: region, snap: snap, err: err}
 	}
 }
 

@@ -4,8 +4,8 @@ Binnacle is a read-only terminal app (TUI) for looking at an AWS account, writte
 as one binary. Read [`docs/design.md`](docs/design.md) before planning any work. The screen
 mockups are in [`docs/mockups.html`](docs/mockups.html).
 
-Status: phases 1 and 2 are built (picker, Home, Service, Logs, Settings diff, Wiring check).
-Next: the `:` palette with profile and region switching, then phases 3 and 4 (see design.md).
+Status: phases 1 and 2 are built (picker, Home, Service, Logs, Settings diff, Wiring check, and
+the `:` palette with profile and region switching). Next: phases 3 and 4 (see design.md).
 
 ## Rules
 

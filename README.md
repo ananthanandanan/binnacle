@@ -24,6 +24,9 @@ long AWS CLI commands or walls of JSON.
   own KMS key. Try it with made-up data: `./binnacle --demo`.
 - See one app in every environment (`e` on a service): a column for each profile or environment,
   equal values given the same letter (`A B B`), so the odd one out stands out.
+- Jump anywhere with `:` (the command palette): type a few letters of a service, `profile NAME`, or
+  `region NAME`. A region picked this way applies to the current profile until you pick another
+  profile.
 - Show the AWS CLI commands behind every screen, so you can check each answer and learn the
   commands.
 

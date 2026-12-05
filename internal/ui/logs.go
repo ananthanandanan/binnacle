@@ -107,8 +107,8 @@ func (a App) openLogs(span int) (App, tea.Cmd) {
 // a logsMsg.
 func (a App) readCmd(first bool, start, end time.Time, limit int) tea.Cmd {
 	v := a.logs
-	profile, gen := a.profile.Name, v.gen
-	if v.read == nil {
+	profile, gen, read := a.profile.Name, v.gen, a.pin().logs(v.read)
+	if read == nil {
 		return func() tea.Msg {
 			return logsMsg{gen: gen, first: first, end: end, err: errors.New("reading logs is turned off")}
 		}
@@ -117,7 +117,7 @@ func (a App) readCmd(first bool, start, end time.Time, limit int) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
 		defer cancel()
-		r, err := v.read(ctx, profile, q)
+		r, err := read(ctx, profile, q)
 		return logsMsg{gen: gen, first: first, end: end, result: r, err: err}
 	}
 }

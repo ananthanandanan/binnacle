@@ -50,7 +50,7 @@ and Ledger.
 | 6 | Wiring check | Are the apps linked correctly? `v` on the Settings diff reads the secrets on it, after asking, and shows which values match, which differ, which match under another name (a shared secret like Storefront's `LEDGER_SHARED_SECRET` and Ledger's `STOREFRONT_SHARED_SECRET`), and which keys a service asks for that its secret lacks. `m` links two settings by hand, for a shared secret changed on one side only: the pair then shows "should match" when the values differ. `v` on the Service screen checks one service's secret keys. `e` on the Service screen shows the app in every environment: one column per service of the same app in every profile (the same name, or the same name without words like dev, staging, or prod), with equal values given the same letter (`A B B`), the odd one out colored, and a missing key first. | No. You pick the two services. |
 | 7 | Who changed what | CloudTrail write actions, newest first, production in red, shared keys marked. | No |
 | 8 | Risks and cost | Security gaps, image scan results, unused resources, this month's cost by product and environment. | No. Cost by product does. |
-| 9 | Command palette | Press `:` and type a few letters to jump anywhere. Saved views live here. | No |
+| 9 | Command palette | Press `:` and type a few letters to jump anywhere: Home, a service, `profile NAME` to switch profile, `region NAME` to look at the same profile in another region. Saved views may live here later. | No |
 
 ## How the screens connect
 
@@ -154,7 +154,7 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
 ## Phases
 
 1. Profile picker, Home, list and filter, ECS and App Runner detail, logs, Command behind this.
-   (Built, except the `:` palette, the image and commit on Home, and Logs `t`.)
+   (Built, except the image and commit on Home, and Logs `t`.)
 2. Settings diff and wiring check. (Built.)
 3. Deploy watch, map view, Amplify, RDS, stacks, secrets (names only).
 4. Who changed what (CloudTrail), then risks and cost.

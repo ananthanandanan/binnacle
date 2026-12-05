@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/ananthanandanan/binnacle/internal/awscfg"
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 	"github.com/ananthanandanan/binnacle/internal/cache"
@@ -100,22 +101,24 @@ func runDemo(profileFlag string) error {
 // and forth between screens then does not call AWS again. Logs are not
 // kept: new lines come all the time.
 func withCache(app ui.App, lookup ui.LookupFunc, list inventory.ListFunc, describe inventory.DetailFunc) ui.App {
-	ids := cache.New[string, awsid.Identity](cache.TTL)
-	lists := cache.New[string, inventory.Snapshot](cache.TTL)
-	details := cache.New[[4]string, inventory.Detail](cache.TTL)
+	// Keys hold the region picked with :region (empty for the profile's
+	// own), so answers for one region are never shown for another.
+	ids := cache.New[[2]string, awsid.Identity](cache.TTL)
+	lists := cache.New[[2]string, inventory.Snapshot](cache.TTL)
+	details := cache.New[[5]string, inventory.Detail](cache.TTL)
 	return app.
 		WithLookup(func(ctx context.Context, profile string) (awsid.Identity, error) {
-			return ids.Get(ctx, profile, func(ctx context.Context) (awsid.Identity, error) {
+			return ids.Get(ctx, [2]string{profile, awscfg.Region(ctx)}, func(ctx context.Context) (awsid.Identity, error) {
 				return lookup(ctx, profile)
 			})
 		}).
 		WithList(func(ctx context.Context, profile string) (inventory.Snapshot, error) {
-			return lists.Get(ctx, profile, func(ctx context.Context) (inventory.Snapshot, error) {
+			return lists.Get(ctx, [2]string{profile, awscfg.Region(ctx)}, func(ctx context.Context) (inventory.Snapshot, error) {
 				return list(ctx, profile)
 			})
 		}).
 		WithDetail(func(ctx context.Context, profile string, s inventory.Service) (inventory.Detail, error) {
-			key := [4]string{profile, string(s.Kind), s.Cluster, s.Name}
+			key := [5]string{profile, awscfg.Region(ctx), string(s.Kind), s.Cluster, s.Name}
 			return details.Get(ctx, key, func(ctx context.Context) (inventory.Detail, error) {
 				return describe(ctx, profile, s)
 			})

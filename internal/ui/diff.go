@@ -135,7 +135,7 @@ func (a App) openPick() (App, tea.Cmd) {
 // pickFrom reads the services of profile for the pick screen.
 func (a App) pickFrom(profile string) (App, tea.Cmd) {
 	a.diff = diffView{profile: profile, loading: true, rightFrom: a.diff.rightFrom, right: a.diff.right}
-	list := a.home.list
+	list := a.pin().list(a.home.list)
 	if list == nil {
 		return a, func() tea.Msg {
 			return pickListMsg{profile: profile, err: errors.New("service list is turned off")}
@@ -241,7 +241,7 @@ func (a App) updatePick(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 func (a App) openDiff(profile string, s inventory.Service, fresh bool) (App, tea.Cmd) {
 	a.screen = screenDiff
 	a.diff = diffView{right: s, rightFrom: profile, reading: true, hideSame: true}
-	describe := a.svc.describe
+	describe := a.pin().describe(a.svc.describe)
 	if describe == nil {
 		return a, func() tea.Msg {
 			return rightMsg{profile: profile, target: s, err: errors.New("service details are turned off")}
@@ -288,7 +288,7 @@ func (a App) needs() []secrets.Need {
 func (a App) readSecrets(needs []secrets.Need) (App, tea.Cmd) {
 	d := &a.diff
 	d.asking, d.waiting = nil, true
-	read, profile, target := a.readSecret, d.rightFrom, d.right
+	read, profile, target := a.pin().secret(a.readSecret), d.rightFrom, d.right
 	return a, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), secretsTimeout)
 		defer cancel()

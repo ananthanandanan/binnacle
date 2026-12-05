@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/ananthanandanan/binnacle/internal/awscfg"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
@@ -49,13 +50,18 @@ var services = map[string][]demoService{
 
 // List answers like inventory.List would, with made-up services. Times are
 // counted back from now, so "deployed 2h ago" stays true whenever it runs.
-func List(_ context.Context, profile string) (inventory.Snapshot, error) {
+func List(ctx context.Context, profile string) (inventory.Snapshot, error) {
 	list, ok := services[profile]
 	if !ok {
 		return inventory.Snapshot{}, errors.New("demo: no services for profile " + profile)
 	}
 	now := time.Now()
 	snap := inventory.Snapshot{At: now}
+	// The made-up services all run in the profile's own region, so a
+	// region picked with :region shows an empty list, as it would in AWS.
+	if r := awscfg.Region(ctx); r != "" && r != homeRegion(profile) {
+		return snap, nil
+	}
 	for _, d := range list {
 		s := inventory.Service{
 			Kind:       d.kind,
@@ -73,4 +79,14 @@ func List(_ context.Context, profile string) (inventory.Snapshot, error) {
 	}
 	inventory.Sort(snap.Services)
 	return snap, nil
+}
+
+// homeRegion is the region of the demo profile.
+func homeRegion(profile string) string {
+	for _, p := range Profiles() {
+		if p.Name == profile {
+			return p.Region
+		}
+	}
+	return ""
 }

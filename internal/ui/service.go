@@ -74,7 +74,7 @@ func (a App) openService(s inventory.Service, fresh bool) (App, tea.Cmd) {
 // detailCmd reads the service in the background. The answer comes back to
 // Update as a detailMsg.
 func (a App) detailCmd(fresh bool) tea.Cmd {
-	profile, target, describe := a.profile.Name, a.svc.target, a.svc.describe
+	profile, target, describe := a.profile.Name, a.svc.target, a.pin().describe(a.svc.describe)
 	if describe == nil {
 		return func() tea.Msg {
 			return detailMsg{profile: profile, target: target, err: errors.New("service details are turned off")}
@@ -496,7 +496,7 @@ func (a App) readServiceSecrets() (App, tea.Cmd) {
 	v := &a.svc
 	needs := v.asking
 	v.asking, v.waiting, v.read = nil, true, len(needs)
-	read, profile, target := a.readSecret, a.profile.Name, v.target
+	read, profile, target := a.pin().secret(a.readSecret), a.profile.Name, v.target
 	return a, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), secretsTimeout)
 		defer cancel()

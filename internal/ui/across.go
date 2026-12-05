@@ -74,7 +74,7 @@ func (a App) openAcross(fresh bool) (App, tea.Cmd) {
 	gen := a.across.gen + 1
 	app := a.svc.target.Name
 	a.across = acrossView{gen: gen, loading: true, app: app, hideSame: true}
-	list, describe, profiles := a.home.list, a.svc.describe, a.profileNames()
+	list, describe, profiles := a.pin().list(a.home.list), a.pin().describe(a.svc.describe), a.profileNames()
 	return a, func() tea.Msg {
 		if list == nil || describe == nil {
 			return acrossMsg{gen: gen, err: errNoAWS}
@@ -227,7 +227,7 @@ func (a App) updateAcross(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "y":
 			needs := v.asking
 			v.asking, v.waiting = nil, true
-			read, gen := a.readSecret, v.gen
+			read, gen := a.pin().secret(a.readSecret), v.gen
 			return a, func() tea.Msg {
 				ctx, cancel := context.WithTimeout(context.Background(), secretsTimeout)
 				defer cancel()

@@ -149,7 +149,7 @@ func (a App) helpBody() string {
 			lines = append(lines, hintStyle.Render(l))
 		}
 	}
-	lines = append(lines, "", hintStyle.Render("esc or ? close this help"))
+	lines = append(lines, "", hintStyle.Render("esc or ? close this help · : jump to a service, profile or region"))
 
 	var b strings.Builder
 	for i, l := range lines {
