@@ -63,6 +63,15 @@ func (p regionPin) logs(f logs.ReadFunc) logs.ReadFunc {
 	}
 }
 
+func (p regionPin) tasks(f inventory.TasksFunc) inventory.TasksFunc {
+	if f == nil || p.region == "" {
+		return f
+	}
+	return func(ctx context.Context, profile string, s inventory.Service) ([]inventory.Task, error) {
+		return f(p.ctx(ctx, profile), profile, s)
+	}
+}
+
 func (p regionPin) lookup(f LookupFunc) LookupFunc {
 	if f == nil || p.region == "" {
 		return f
@@ -70,4 +79,25 @@ func (p regionPin) lookup(f LookupFunc) LookupFunc {
 	return func(ctx context.Context, profile string) (awsid.Identity, error) {
 		return f(p.ctx(ctx, profile), profile)
 	}
+}
+
+// cliRegion is the --region the AWS CLI commands for profile need: the
+// region picked with :region, or the default when the profile sets none.
+// It is "" when the profile's own region applies, so no flag is needed.
+func (a App) cliRegion(profile string) string {
+	if profile == a.profile.Name {
+		switch {
+		case a.region != "":
+			return a.region
+		case a.profile.Region == "":
+			return awscfg.DefaultRegion
+		}
+		return ""
+	}
+	for _, p := range a.profiles() {
+		if p.Name == profile && p.Region == "" {
+			return awscfg.DefaultRegion
+		}
+	}
+	return ""
 }

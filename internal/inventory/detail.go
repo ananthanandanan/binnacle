@@ -104,6 +104,7 @@ func describeECS(ctx context.Context, client *ecs.Client, s Service) (Detail, er
 	}
 	if td.TaskDefinition != nil {
 		fromTaskDefinition(&d, *td.TaskDefinition)
+		d.Service.Image = MainImage(d.Service.Name, d.Containers)
 	}
 	return d, nil
 }
@@ -206,6 +207,7 @@ func fromAppRunnerService(s artypes.Service) Detail {
 		switch {
 		case sc.ImageRepository != nil:
 			d.Source = aws.ToString(sc.ImageRepository.ImageIdentifier)
+			d.Service.Image = d.Source
 			if ic := sc.ImageRepository.ImageConfiguration; ic != nil {
 				d.Settings = appRunnerSettings(ic.RuntimeEnvironmentVariables, ic.RuntimeEnvironmentSecrets)
 			}

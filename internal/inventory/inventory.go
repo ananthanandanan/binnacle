@@ -56,6 +56,9 @@ type Service struct {
 	Running, Desired int
 	LastDeploy       time.Time // when the current version started rolling out; zero if not known
 	Version          string    // the ECS task definition, like storefront-api:42
+	// Image is the image the app runs, like "…/ledger-api:b58d1e7"; "" if
+	// not known (App Runner built from code, or no permission to read it).
+	Image string
 
 	ARN string // the service's ARN; App Runner needs it to describe the service
 	URL string // the App Runner web address; "" for ECS

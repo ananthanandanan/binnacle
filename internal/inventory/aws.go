@@ -20,8 +20,9 @@ import (
 // List reads the services the profile can see, in its region. All calls
 // are read-only:
 //
-//   - ecs:ListClusters, ecs:ListServices, ecs:DescribeServices
-//   - apprunner:ListServices
+//   - ecs:ListClusters, ecs:ListServices, ecs:DescribeServices, and
+//     ecs:DescribeTaskDefinition once per version, for the image
+//   - apprunner:ListServices, and apprunner:DescribeService for the image
 //
 // If ECS or App Runner cannot be read, that goes in Problems and the rest
 // is still returned. The error is only for when nothing could be read.
@@ -40,9 +41,19 @@ func List(ctx context.Context, profile string) (Snapshot, error) {
 		wg                      sync.WaitGroup
 		ecsServices, arServices []Service
 		ecsErr, arErr           error
+		ecsImgErr, arImgErr     error
 	)
-	wg.Go(func() { ecsServices, ecsErr = listECS(ctx, lim, ecs.NewFromConfig(cfg)) })
-	wg.Go(func() { arServices, arErr = listAppRunner(ctx, lim, apprunner.NewFromConfig(cfg)) })
+	ecsClient, arClient := ecs.NewFromConfig(cfg), apprunner.NewFromConfig(cfg)
+	wg.Go(func() {
+		if ecsServices, ecsErr = listECS(ctx, lim, ecsClient); ecsErr == nil {
+			ecsImgErr = addECSImages(ctx, lim, ecsClient, ecsServices)
+		}
+	})
+	wg.Go(func() {
+		if arServices, arErr = listAppRunner(ctx, lim, arClient); arErr == nil {
+			arImgErr = addAppRunnerImages(ctx, lim, arClient, arServices)
+		}
+	})
 	wg.Wait()
 	if ecsErr != nil && arErr != nil {
 		return Snapshot{}, ecsErr
@@ -52,6 +63,13 @@ func List(ctx context.Context, profile string) (Snapshot, error) {
 	}
 	if arErr != nil {
 		snap.Problems = append(snap.Problems, problem("App Runner", arErr))
+	}
+	// A missing image is not worth an alarm: Home shows the version instead.
+	if ecsImgErr != nil {
+		snap.Problems = append(snap.Problems, problem("ECS images", ecsImgErr))
+	}
+	if arImgErr != nil {
+		snap.Problems = append(snap.Problems, problem("App Runner images", arImgErr))
 	}
 	snap.Services = append(ecsServices, arServices...)
 	Sort(snap.Services)

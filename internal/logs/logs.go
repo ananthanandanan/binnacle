@@ -149,10 +149,16 @@ func Task(stream string) string {
 	return ""
 }
 
-// Command is the AWS CLI command that follows the same logs, for the
-// "Command behind this" line. Binnacle shows it and never runs it.
-func Command(s Source, since, profile, region string) string {
-	cmd := "aws logs tail " + s.Group + " --follow --since " + since
+// Command is the AWS CLI command that reads the same logs, for the
+// "Command behind this" line. Binnacle shows it and never runs it. since is
+// a span like "15m" or a time like "2026-05-04T12:00:00Z"; follow adds
+// --follow, to keep printing new lines.
+func Command(s Source, since string, follow bool, profile, region string) string {
+	cmd := "aws logs tail " + s.Group
+	if follow {
+		cmd += " --follow"
+	}
+	cmd += " --since " + since
 	if s.StreamPrefix != "" {
 		cmd += " --log-stream-name-prefix " + s.StreamPrefix
 	}

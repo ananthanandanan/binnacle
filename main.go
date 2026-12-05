@@ -66,13 +66,14 @@ func run() error {
 		app = ui.NewAppWithProfile(profiles, profile)
 	}
 	// All AWS calls are read-only: sts:GetCallerIdentity for the account,
-	// the ECS and App Runner list calls for Home, the describe calls for
-	// the Service screen, and, only when the user presses v on the Settings
+	// the ECS and App Runner list calls for Home (with the describe calls
+	// that give each image), the describe calls for the Service screen,
+	// ecs:ListTasks and ecs:DescribeTasks for the Tasks screen, and, only when the user presses v on the Settings
 	// diff and says yes, reading the secrets on it
 	// (secretsmanager:GetSecretValue and ssm:GetParameter). Only
 	// fingerprints of those are kept.
 	app = withCache(app, awsid.Lookup, inventory.List, inventory.Describe).WithLogs(logs.Read).
-		WithSecrets(secrets.Read)
+		WithTasks(inventory.Tasks).WithSecrets(secrets.Read)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }
@@ -91,7 +92,7 @@ func runDemo(profileFlag string) error {
 		app = ui.NewAppWithProfile(profiles, profile)
 	}
 	app = withCache(app, demo.Lookup, demo.List, demo.Detail).WithLogs(demo.Logs).WithDemo().
-		WithSecrets(demo.Secret)
+		WithTasks(demo.Tasks).WithSecrets(demo.Secret)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }

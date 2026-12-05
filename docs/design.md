@@ -153,8 +153,8 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
 
 ## Phases
 
-1. Profile picker, Home, list and filter, ECS and App Runner detail, logs, Command behind this.
-   (Built, except the image and commit on Home, and Logs `t`.)
+1. Profile picker, Home, list and filter, ECS and App Runner detail, logs, Command behind this,
+   the `:` palette, image tags on Home, Logs `t`, and the Tasks screen. (Built.)
 2. Settings diff and wiring check. (Built.)
 3. Deploy watch, map view, Amplify, RDS, stacks, secrets (names only).
 4. Who changed what (CloudTrail), then risks and cost.

@@ -111,7 +111,7 @@ func filterResults(cmd tea.Cmd) []tea.Msg {
 		return nil
 	}
 	switch msg := msg.(type) {
-	case list.FilterMatchesMsg, identityMsg, servicesMsg, detailMsg, logsMsg, pickListMsg, rightMsg, secretsMsg, serviceSecretsMsg, acrossMsg, acrossSecretsMsg:
+	case list.FilterMatchesMsg, identityMsg, servicesMsg, detailMsg, logsMsg, pickListMsg, rightMsg, secretsMsg, serviceSecretsMsg, acrossMsg, acrossSecretsMsg, tasksMsg, twinMsg:
 		return []tea.Msg{msg}
 	case tea.BatchMsg:
 		var out []tea.Msg

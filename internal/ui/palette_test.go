@@ -14,7 +14,7 @@ import (
 // demoHome is the demo on Home for profile, with its services read.
 func demoHome(t *testing.T, profile string) App {
 	t.Helper()
-	a, _ := press(t, demoService(t, profile, "ledger-api"), esc)
+	a, _ := press(t, demoService(t, profile, "ledger-api"), esc, esc) // back, then clear the filter
 	if a.screen != screenHome || len(a.home.snap.Services) == 0 {
 		t.Fatalf("not on Home with services: screen %v", a.screen)
 	}

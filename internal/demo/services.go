@@ -75,6 +75,7 @@ func List(ctx context.Context, profile string) (inventory.Snapshot, error) {
 		if d.kind == inventory.KindECS {
 			s.Cluster = profile
 		}
+		s.Image = image(accounts[profile], s)
 		snap.Services = append(snap.Services, s)
 	}
 	inventory.Sort(snap.Services)

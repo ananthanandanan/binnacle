@@ -12,7 +12,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/ananthanandanan/binnacle/internal/awscfg"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/secrets"
 	"github.com/ananthanandanan/binnacle/internal/settings"
@@ -336,12 +335,8 @@ func (d diffView) shownRows() []settings.Row {
 
 // diffCommands are the AWS CLI commands that read both sides.
 func (a App) diffCommands() []string {
-	region := ""
-	if a.profile.Region == "" {
-		region = awscfg.DefaultRegion
-	}
-	left := inventory.Commands(a.svc.detail.Service, a.profile.Name, region)
-	right := inventory.Commands(a.diff.rightDetail.Service, a.diff.rightFrom, region)
+	left := inventory.Commands(a.svc.detail.Service, a.profile.Name, a.cliRegion(a.profile.Name))
+	right := inventory.Commands(a.diff.rightDetail.Service, a.diff.rightFrom, a.cliRegion(a.diff.rightFrom))
 	return append(left, right...)
 }
 

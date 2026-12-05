@@ -246,7 +246,7 @@ func (a App) table(services []inventory.Service, room int) string {
 		if !s.LastDeploy.IsZero() {
 			deployed = inventory.Since(h.snap.At, s.LastDeploy) + " ago"
 		}
-		rows[i] = []string{a.stateMark(s.State) + " " + s.State.String(), s.Name, where, tasks, deployed, s.Version}
+		rows[i] = []string{a.stateMark(s.State) + " " + s.State.String(), s.Name, where, tasks, deployed, versionText(s)}
 	}
 
 	widths := make([]int, len(header))
@@ -350,4 +350,17 @@ func (a App) stateMark(s inventory.State) string {
 		return a.colored("○", colorInfo)
 	}
 	return a.colored("●", colorGood)
+}
+
+// versionText is what Home shows as a service's version: the image tag,
+// which is often the commit it was built from, or else the ECS task
+// definition.
+func versionText(s inventory.Service) string {
+	if s.Image != "" {
+		if tag := inventory.ImageTag(s.Image); tag != "" {
+			return tag
+		}
+		return "latest"
+	}
+	return s.Version
 }

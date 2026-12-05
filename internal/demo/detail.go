@@ -2,6 +2,8 @@ package demo
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
 	"strconv"
 	"strings"
@@ -27,7 +29,8 @@ func Detail(_ context.Context, profile string, s inventory.Service) (inventory.D
 		d.Service.URL = "x7k2p9m4qd.eu-west-1.awsapprunner.com"
 		d.CPU, d.Memory = "1 vCPU", "2 GB"
 		d.HealthCheck = "HTTP /health"
-		d.Source = account + ".dkr.ecr.eu-west-1.amazonaws.com/" + s.Name + ":2.3.0"
+		d.Source = image(account, s)
+		d.Service.Image = d.Source
 		d.InstanceRole = s.Name + "-instance"
 		d.Logs = []logs.Source{{Group: "/aws/apprunner/" + s.Name + "/0a1b2c3d4e5f/application"}}
 		return d, nil
@@ -39,10 +42,11 @@ func Detail(_ context.Context, profile string, s inventory.Service) (inventory.D
 	d.ExecutionRole = s.Name + "-execution"
 	d.Containers = []inventory.Container{{
 		Name:      "app",
-		Image:     account + ".dkr.ecr.eu-west-1.amazonaws.com/" + s.Name + ":1." + strings.TrimPrefix(s.Version, s.Name+":") + ".0",
+		Image:     image(account, s),
 		Essential: true,
 		Ports:     []int{8080},
 	}}
+	d.Service.Image = d.Containers[0].Image
 	d.Logs = []logs.Source{{Group: "/ecs/" + s.Name, StreamPrefix: "ecs/app/", Container: "app"}}
 	// storefront-api has a sidecar that sends its logs on.
 	if s.Name == "storefront-api" {
@@ -102,4 +106,11 @@ func previous(v string) string {
 		return v
 	}
 	return family + ":" + strconv.Itoa(n-1)
+}
+
+// image is the made-up image a demo service runs. Its tag looks like a
+// commit, made from the name and version, so each version has its own.
+func image(account string, s inventory.Service) string {
+	sum := sha1.Sum([]byte(s.Name + "@" + s.Version))
+	return account + ".dkr.ecr.eu-west-1.amazonaws.com/" + s.Name + ":" + hex.EncodeToString(sum[:])[:7]
 }

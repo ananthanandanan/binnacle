@@ -55,8 +55,11 @@ func demoRequest(s logs.Source, t time.Time) []logs.Line {
 	n := h.Sum32()
 
 	stream := "instance/0a1b2c3d4e5f"
-	if s.StreamPrefix != "" {
+	switch {
+	case strings.HasSuffix(s.StreamPrefix, "/"):
 		stream = s.StreamPrefix + []string{"9f3e1c2a5b7d", "4b8d0e7f1a2c"}[n%2]
+	case s.StreamPrefix != "":
+		stream = s.StreamPrefix // one task's stream
 	}
 	rid := fmt.Sprintf("r-%08x", n)
 	path := paths[(n/7)%uint32(len(paths))]

@@ -12,7 +12,11 @@ long AWS CLI commands or walls of JSON.
 ## What it will do
 
 - List your AWS profiles (SSO included) and show the profile, account, and region on every screen.
-- Show ECS and App Runner services with their status, last deploy, logs, and settings.
+- Show ECS and App Runner services with their status, last deploy, image tag (often the commit),
+  logs, and settings.
+- Show an ECS service's tasks (`t` on a service): which are running or starting, and why recent
+  ones stopped, with each container's exit code. `l` reads one task's logs.
+- In the logs, `t` jumps to the same time in the same app's other environments.
 - Compare the settings of two services side by side. Secret values are never shown, only short
   fingerprints, so you can tell "same" from "different".
 - Check that two apps are linked correctly (the Wiring check): press `v` on the comparison to read

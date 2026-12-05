@@ -176,13 +176,21 @@ func TestSources(t *testing.T) {
 }
 
 func TestCommand(t *testing.T) {
-	got := Command(Source{Group: "/ecs/a", StreamPrefix: "ecs/app/"}, "15m", "acme-dev", "")
+	got := Command(Source{Group: "/ecs/a", StreamPrefix: "ecs/app/"}, "15m", true, "acme-dev", "")
 	want := "aws logs tail /ecs/a --follow --since 15m --log-stream-name-prefix ecs/app/ --profile acme-dev"
 	if got != want {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
-	got = Command(Source{Group: "/g", Region: "eu-west-1"}, "1h", "acme-dev", "us-east-1")
+	got = Command(Source{Group: "/g", Region: "eu-west-1"}, "1h", true, "acme-dev", "us-east-1")
 	if !strings.HasSuffix(got, "--profile acme-dev --region eu-west-1") {
 		t.Errorf("the source's region should win: %q", got)
+	}
+}
+
+func TestCommandFromTime(t *testing.T) {
+	got := Command(Source{Group: "/g"}, "2026-05-04T12:00:00Z", false, "acme-prod", "")
+	want := "aws logs tail /g --since 2026-05-04T12:00:00Z --profile acme-prod"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

@@ -31,6 +31,7 @@ var helpFor = map[screen][]helpKey{
 		{"g  G", "top, bottom"},
 		{"v", "check secret keys: is every key it asks for there? (asks first)"},
 		{"e", "see this app in every environment, one column each"},
+		{"t", "see its tasks: running, starting, and why recent ones stopped (ECS)"},
 		{"l", "read this service's logs"},
 		{"d", "compare its settings with another service"},
 		{"c", "copy the commands under \"Command behind this\""},
@@ -71,6 +72,15 @@ var helpFor = map[screen][]helpKey{
 		{"?", "show or hide this help"},
 		{"q", "quit"},
 	},
+	screenTasks: {
+		{"↑ ↓  k j", "move between tasks"},
+		{"g  G", "first, last task"},
+		{"l", "read this task's logs (a stopped task: from start to stop)"},
+		{"r", "read the tasks again from AWS"},
+		{"esc", "back to the Service screen"},
+		{"?", "show or hide this help"},
+		{"q", "quit"},
+	},
 	screenLogs: {
 		{"↑ ↓  k j", "move between lines"},
 		{"pgup  pgdn", "move 10 lines"},
@@ -79,6 +89,7 @@ var helpFor = map[screen][]helpKey{
 		{"f", fmt.Sprintf("following on or off (reads new lines every %ds)", int(pollEvery.Seconds()))},
 		{"r", "show every line of the request on the picked line"},
 		{"[  ]", "shorter or longer time range (15m, 1h, 24h)"},
+		{"t", "same time in the next environment of this app (again: the one after)"},
 		{"y", "copy the picked line"},
 		{"c", "copy the aws logs tail command"},
 		{"esc", "clear the request, then the filter, then go back"},
@@ -93,6 +104,7 @@ var helpNotes = map[screen]string{
 	screenService: fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again. v reads secrets only after you say y, and keeps only key names and fingerprints.", int(cache.TTL.Seconds())),
 	screenLogs:    "Log lines stay in memory and on screen only. They are never written to a file.",
 	screenAcross:  "One column per service of this app, in every profile: the same name, or the same name without words like dev, staging, or prod. Equal values share a letter (A, B, …); a letter that differs from most is colored. Secrets show as \"secret\" until v reads them, after you say y.",
+	screenTasks:   "Running tasks come first, then tasks that stopped in about the last hour (ECS forgets them after that), newest first. A stopped task shows why it stopped and each container's exit code.",
 	screenPick:    "Compare with a service in any profile, for example staging with production.",
 	screenDiff:    "Secrets are read only when you press v and then y. Each secret is read once, turned into fingerprints with a key that changes every run, and dropped at once: values are never shown or saved. Before that, \"other secret\" means two different secrets, which may still hold the same value. Plain text that looks secret shows only a fingerprint.",
 }
@@ -109,7 +121,7 @@ func (a App) canHelp() bool {
 		return !a.logs.filtering
 	case screenPick:
 		return !a.diff.filtering
-	case screenDiff, screenAcross:
+	case screenDiff, screenAcross, screenTasks:
 		return true
 	}
 	return false
@@ -137,7 +149,7 @@ func (a App) helpBody() string {
 	}
 
 	name := map[screen]string{screenHome: "Home", screenService: "the Service screen", screenLogs: "the Logs screen",
-		screenPick: "the pick screen", screenDiff: "the Settings diff", screenAcross: "the every-environment view"}[a.screen]
+		screenPick: "the pick screen", screenDiff: "the Settings diff", screenAcross: "the every-environment view", screenTasks: "the Tasks screen"}[a.screen]
 	lines := []string{boldStyle.Render("Keys on " + name), ""}
 	for _, k := range keys {
 		pad := strings.Repeat(" ", keyWidth-ansi.StringWidth(k.key))

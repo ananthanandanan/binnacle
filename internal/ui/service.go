@@ -11,7 +11,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/ananthanandanan/binnacle/internal/awscfg"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/secrets"
 	"github.com/ananthanandanan/binnacle/internal/settings"
@@ -114,11 +113,7 @@ func (a App) commands() []string {
 	if !a.svc.loading && a.svc.err == nil {
 		s = a.svc.detail.Service
 	}
-	region := ""
-	if a.profile.Region == "" {
-		region = awscfg.DefaultRegion
-	}
-	return inventory.Commands(s, a.profile.Name, region)
+	return inventory.Commands(s, a.profile.Name, a.cliRegion(a.profile.Name))
 }
 
 func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -177,6 +172,15 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			break
 		}
 		return a.openAcross(false)
+	case "t":
+		if v.loading || v.err != nil {
+			break
+		}
+		if v.target.Kind != inventory.KindECS {
+			v.note = "App Runner does not show its instances, so there are no tasks to list."
+			break
+		}
+		return a.openTasks()
 	case "c":
 		cmds := a.commands()
 		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
@@ -229,10 +233,10 @@ func (a App) serviceBody() string {
 	}
 	// The longest keys line that fits; ? help lists them all.
 	for _, k := range []string{
-		"v check keys · e every env · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
-		"v keys · e envs · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
-		"v keys · e envs · l logs · d diff · c copy · esc back · ? help · q quit",
-		"v keys · e envs · l logs · d diff · esc back · ? help",
+		"v check keys · e every env · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
+		"v keys · e envs · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
+		"v keys · e envs · t tasks · l logs · d diff · c copy · esc back · ? help · q quit",
+		"v keys · e envs · t tasks · l logs · d diff · esc back · ? help",
 	} {
 		keys = scroll + k
 		if ansi.StringWidth(keys) <= width {

@@ -12,7 +12,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/ananthanandanan/binnacle/internal/awscfg"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/logs"
 )
@@ -54,6 +53,16 @@ type logView struct {
 	sources []logs.Source
 	span    int // which logRanges entry
 
+	// Set for logs other than the open service's newest ones:
+	profile string    // whose logs; "" is the current profile
+	label   string    // what they are, like "task 1a2b3c4d", for the title
+	back    screen    // where esc goes when there is no prev
+	from    time.Time // with to, a fixed time range instead of the newest lines
+	to      time.Time
+	anchor  time.Time   // put the cursor on the line nearest this time
+	prev    *logView    // the logs t came from; esc goes back to them
+	twins   []acrossCol // the app in every profile, once t has looked
+
 	gen     int // goes up on each new read, so late answers are ignored
 	loading bool
 	err     error // the first read failed
@@ -94,20 +103,47 @@ func (a App) WithLogs(f logs.ReadFunc) App {
 // openLogs shows the Logs screen for the service on the Service screen and
 // starts reading.
 func (a App) openLogs(span int) (App, tea.Cmd) {
+	return a.startLogs(logView{service: a.svc.detail.Service, sources: a.svc.detail.Logs, span: span, back: screenService})
+}
+
+// startLogs shows the Logs screen for v and starts reading: the newest
+// lines of v.span, following, or v.from to v.to when set.
+func (a App) startLogs(v logView) (App, tea.Cmd) {
 	a.screen = screenLogs
-	a.logs = logView{
-		read: a.logs.read, service: a.svc.detail.Service, sources: a.svc.detail.Logs,
-		span: span, gen: a.logs.gen + 1, loading: true, follow: true, seen: map[string]bool{},
+	v.read, v.gen, v.loading, v.seen = a.logs.read, a.logs.gen+1, true, map[string]bool{}
+	v.follow = v.to.IsZero()
+	a.logs = v
+	if v.fixed() {
+		return a, a.readCmd(true, v.from, v.to, firstLimit)
 	}
 	now := time.Now()
-	return a, a.readCmd(true, now.Add(-logRanges[span].span), now, firstLimit)
+	return a, a.readCmd(true, now.Add(-logRanges[v.span].span), now, firstLimit)
+}
+
+// fixed reports whether the logs are a fixed time range, not the newest.
+func (v logView) fixed() bool { return !v.to.IsZero() }
+
+// rangeText is the time range shown, like "last 15m" or "14:02–14:17".
+func (v logView) rangeText() string {
+	if v.fixed() {
+		return v.from.Local().Format("15:04") + "–" + v.to.Local().Format("15:04")
+	}
+	return "last " + logRanges[v.span].label
+}
+
+// logsProfile is whose logs are shown.
+func (a App) logsProfile() string {
+	if a.logs.profile != "" {
+		return a.logs.profile
+	}
+	return a.profile.Name
 }
 
 // readCmd reads lines in the background. The answer comes back to Update as
 // a logsMsg.
 func (a App) readCmd(first bool, start, end time.Time, limit int) tea.Cmd {
 	v := a.logs
-	profile, gen, read := a.profile.Name, v.gen, a.pin().logs(v.read)
+	profile, gen, read := a.logsProfile(), v.gen, a.pin().logs(v.read)
 	if read == nil {
 		return func() tea.Msg {
 			return logsMsg{gen: gen, first: first, end: end, err: errors.New("reading logs is turned off")}
@@ -163,6 +199,9 @@ func (a App) loadedLogs(msg logsMsg) (App, tea.Cmd) {
 			}
 		}
 	}
+	if msg.first {
+		v.cursorID = nearest(v.lines, v.anchor)
+	}
 	if v.follow {
 		return a, v.tickCmd()
 	}
@@ -207,13 +246,16 @@ func (v logView) cursorAt(lines []logs.Line) int {
 
 // logCommands are the AWS CLI commands that follow the same logs.
 func (a App) logCommands() []string {
-	region := ""
-	if a.profile.Region == "" {
-		region = awscfg.DefaultRegion
-	}
+	profile := a.logsProfile()
+	region := a.cliRegion(profile)
 	var out []string
 	for _, s := range a.logs.sources {
-		out = append(out, logs.Command(s, logRanges[a.logs.span].label, a.profile.Name, region))
+		if a.logs.fixed() {
+			// aws logs tail has no end time: it reads from the start on.
+			out = append(out, logs.Command(s, a.logs.from.UTC().Format(time.RFC3339), false, profile, region))
+		} else {
+			out = append(out, logs.Command(s, logRanges[a.logs.span].label, true, profile, region))
+		}
 	}
 	return out
 }
@@ -262,8 +304,16 @@ func (a App) updateLogs(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			v.request, v.cursorID = "", ""
 		case v.filter != "":
 			v.filter, v.cursorID = "", ""
+		case v.prev != nil:
+			// Back to the logs t came from, as they were.
+			prev := *v.prev
+			prev.gen = v.gen + 1
+			a.logs = prev
+			if prev.follow && !prev.loading {
+				return a, a.poll()
+			}
 		default:
-			a.screen = screenService
+			a.screen = v.back
 			a.logs = logView{read: v.read, gen: v.gen + 1} // stops the polling
 		}
 	case "/":
@@ -271,7 +321,7 @@ func (a App) updateLogs(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			v.filtering = true
 		}
 	case "f":
-		if v.loading || v.err != nil {
+		if v.loading || v.err != nil || v.fixed() {
 			break
 		}
 		v.follow = !v.follow
@@ -295,9 +345,16 @@ func (a App) updateLogs(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if msg.String() == "]" {
 			span = v.span + 1
 		}
-		if span >= 0 && span < len(logRanges) && !v.loading {
-			return a.openLogs(span)
+		if span >= 0 && span < len(logRanges) && !v.loading && !v.fixed() && v.prev == nil {
+			w := *v
+			w.span, w.cursorID, w.filter, w.request, w.lines = span, "", "", "", nil
+			return a.startLogs(w)
 		}
+	case "t":
+		if v.loading || v.err != nil {
+			break
+		}
+		return a.startTwin()
 	case "y":
 		if at < 0 {
 			break
@@ -333,6 +390,9 @@ func (a App) logsBody() string {
 	width := max(a.width, 20) - 4 // 4 is the body padding
 	keys := "esc back · q quit"
 	title := boldStyle.Render(v.service.Name) + " › logs"
+	if v.label != "" {
+		title += " · " + v.label
+	}
 	switch {
 	case len(v.sources) == 0:
 		return title + "\n\n" +
@@ -340,7 +400,7 @@ func (a App) logsBody() string {
 			hintStyle.Render("ECS services need the awslogs log driver, or FireLens sending to CloudWatch.") +
 			"\n\n" + hintStyle.Render(keys)
 	case v.loading:
-		return title + "\n\nReading the last " + logRanges[v.span].label + " of logs…\n\n" + hintStyle.Render(keys)
+		return title + "\n\nReading logs, " + v.rangeText() + "…\n\n" + hintStyle.Render(keys)
 	case v.err != nil:
 		return title + "\n\n" + errorText(v.err) + "\n\n" + hintStyle.Render("[ ] change range · "+keys)
 	}
@@ -349,10 +409,11 @@ func (a App) logsBody() string {
 	at := v.cursorAt(lines)
 
 	// The title line says what is shown.
-	facts := []string{"last " + logRanges[v.span].label}
-	if v.follow {
+	facts := []string{v.rangeText()}
+	switch {
+	case v.follow:
 		facts = append([]string{a.colored("following", colorGood)}, facts...)
-	} else {
+	case !v.fixed():
 		facts = append([]string{a.colored("paused", colorWarn)}, facts...)
 	}
 	count := fmt.Sprintf("%s lines", thousands(len(v.lines)))
@@ -382,7 +443,7 @@ func (a App) logsBody() string {
 		below = append(below, v.note)
 	}
 	keys1 := "↑↓ move · / filter · f follow on/off · r same request · [ ] range"
-	keys2 := "y copy line · c copy command · esc back · ? help · q quit"
+	keys2 := "t same time, other env · y copy line · c copy command · esc back · ? help"
 	if v.filtering {
 		keys1, keys2 = "type to filter · enter keep filter · esc clear", ""
 	}
@@ -400,7 +461,11 @@ func (a App) logsBody() string {
 		b.WriteString(hintStyle.Render("No lines match.") + "\n")
 		room--
 	case len(lines) == 0:
-		b.WriteString(hintStyle.Render("No lines in the last "+logRanges[v.span].label+". New lines show up here.") + "\n")
+		if v.fixed() {
+			b.WriteString(hintStyle.Render("No lines in this time range.") + "\n")
+		} else {
+			b.WriteString(hintStyle.Render("No lines in the last "+logRanges[v.span].label+". New lines show up here.") + "\n")
+		}
 		room--
 	}
 	top := max(0, len(lines)-room)
@@ -546,4 +611,22 @@ func thousands(n int) string {
 		s = s[:i] + "," + s[i:]
 	}
 	return s
+}
+
+// nearest is the ID of the line closest in time to at, or "" (the newest
+// line) when at is zero or there are no lines.
+func nearest(lines []logs.Line, at time.Time) string {
+	if at.IsZero() || len(lines) == 0 {
+		return ""
+	}
+	best := 0
+	for i, l := range lines {
+		if l.At.Sub(at).Abs() < lines[best].At.Sub(at).Abs() {
+			best = i
+		}
+	}
+	if best == len(lines)-1 {
+		return ""
+	}
+	return lines[best].ID
 }
