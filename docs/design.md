@@ -1,6 +1,6 @@
 # Binnacle design
 
-Status: design only, nothing built yet.
+Status: phases 1 and 2 are built. Phase 3 is next.
 
 A binnacle is the stand in front of a ship's wheel that holds the compass. The helmsman checks it at
 a glance. This tool does the same for an AWS account: one look tells you where you stand.
@@ -154,7 +154,8 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
 ## Phases
 
 1. Profile picker, Home, list and filter, ECS and App Runner detail, logs, Command behind this.
-2. Settings diff and wiring check.
+   (Built, except the `:` palette, the image and commit on Home, and Logs `t`.)
+2. Settings diff and wiring check. (Built.)
 3. Deploy watch, map view, Amplify, RDS, stacks, secrets (names only).
 4. Who changed what (CloudTrail), then risks and cost.
 5. Maybe: safe actions on non-production only, with confirmation.

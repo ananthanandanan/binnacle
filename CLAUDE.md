@@ -4,7 +4,8 @@ Binnacle is a read-only terminal app (TUI) for looking at an AWS account, writte
 as one binary. Read [`docs/design.md`](docs/design.md) before planning any work. The screen
 mockups are in [`docs/mockups.html`](docs/mockups.html).
 
-Status: design only. No code yet.
+Status: phases 1 and 2 are built (picker, Home, Service, Logs, Settings diff, Wiring check).
+Next: the `:` palette with profile and region switching, then phases 3 and 4 (see design.md).
 
 ## Rules
 
@@ -33,10 +34,3 @@ Status: design only. No code yet.
 
 - Go, Bubble Tea, Lip Gloss, AWS SDK for Go v2.
 - Build: `go build` gives one binary. Cross-builds for macOS (arm64, amd64) and Linux.
-
-## First step (not started)
-
-1. Go module with Bubble Tea, Lip Gloss, and the AWS SDK.
-2. Profile picker that lists the profiles in `~/.aws/config` (SSO included), plus `--profile` and
-   `AWS_PROFILE`. Show profile, account, and region at the top.
-3. README, Go `.gitignore`, MIT license.

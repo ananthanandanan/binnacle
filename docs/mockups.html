@@ -264,19 +264,17 @@ S.diff = {
 };
 
 S.wiring = {
- name:"Wiring check", title:"binnacle: wiring",
- case:"<b>Use case:</b> \"Are the apps linked correctly?\" The bridge keys must match on both sides, every key a service asks for must exist in its secret (or no container starts), and each address must answer. Each check is a rule in the config file.",
- html: bar(`<span class="env-s">STAGING</span>`,"wiring") + `<div class="body"><div class="pane focus"><span class="t">Links between apps</span>
+ name:"Wiring check", title:"binnacle: diff storefront-staging ↔ ledger-staging",
+ case:"<b>Use case:</b> \"Are the apps linked correctly?\" Press <code>v</code> on the Settings diff. It lists the secrets it will read and asks first. Then each row says whether the values match, match under another name (a shared secret), or differ, and which keys a service asks for that its secret lacks. <code>m</code> links two settings by hand. Values are never shown, only fingerprints.",
+ html: bar(`<span class="env-s">STAGING</span>`,"diff › storefront ↔ ledger · values read") + `<div class="body"><div class="pane focus"><span class="t">Settings · <span class="g">2 same value</span> · <span class="a">1 differs</span> · <span class="r">1 key missing</span></span>
  <table class="tt">
- <tr><th></th><th>check</th><th>result</th></tr>
- <tr><td class="g">✔</td><td>Storefront HELPDESK_BRIDGE_SECRET = Helpdesk STOREFRONT_BRIDGE_SECRET</td><td>fingerprints match</td></tr>
- <tr><td class="g">✔</td><td>Storefront LEDGER_SHARED_SECRET = Ledger STOREFRONT_SHARED_SECRET</td><td>fingerprints match</td></tr>
- <tr><td class="g">✔</td><td>Storefront HELPDESK_APP_URL answers</td><td>200 in 180 ms</td></tr>
- <tr><td class="g">✔</td><td>Storefront LEDGER_API_URL answers /ready</td><td>200 in 95 ms</td></tr>
- <tr class="sel"><td class="r">✘</td><td>Ledger service asks for NEW_FEATURE_KEY</td><td class="r">missing in ledger/staging/runtime → no task will start</td></tr>
- <tr><td class="g">✔</td><td>Helpdesk WEB_ORIGIN = its website address</td><td>same</td></tr>
- <tr><td class="a">!</td><td>Storefront WEBHOOKS_LEDGER_URL</td><td class="a">not-set.invalid (left off on purpose)</td></tr>
- </table></div></div>` + keys([["enter","show the two sides"],["r","run again"],["x","export"],["esc","back"]])
+ <tr><th>name</th><th>storefront-staging</th><th>ledger-staging</th><th>result</th></tr>
+ <tr><td class="w">LEDGER_SHARED_SECRET</td><td><span class="v">secret</span> fp c41a</td><td class="d">= STOREFRONT_SHARED_SECRET</td><td class="g">↔ other name</td></tr>
+ <tr><td class="w">MAPS_API_KEY</td><td><span class="v">secret</span> fp 3a9f</td><td><span class="v">secret</span> fp 3a9f</td><td class="g">= same value</td></tr>
+ <tr><td class="w">HELPDESK_KEY ↔ HD_KEY</td><td><span class="v">secret</span> fp 81c2</td><td><span class="v">secret</span> fp 0d7e</td><td class="r">✘ should match</td></tr>
+ <tr class="sel"><td class="w">NEW_FEATURE_KEY</td><td class="d">-</td><td><span class="v">secret</span> no key</td><td class="r">✘ key missing</td></tr>
+ </table>
+ <div class="note">key NEW_FEATURE_KEY is not in secret ledger/staging/runtime → no new task will start</div></div></div>` + keys([["v","values"],["m","link"],["h","hide same"],["p","pick"],["esc","back"]])
 };
 
 S.changes = {
@@ -329,11 +327,10 @@ S.palette = {
  <div class="it"><span>open console  ECS ledger-staging</span><span class="d"></span></div></div></div>` + keys([["enter","go"],["tab","next"],["esc","close"]])
 };
 
-// The profile picker. Unlike the other screens, this one is built: it is
-// what `binnacle` shows today when no profile is given.
+// The profile picker: what `binnacle` shows when no profile is given.
 S.picker = {
  name:"Profile picker", title:"binnacle",
- case:"<b>Use case:</b> \"Which account am I looking at?\" Lists the profiles in <code>~/.aws/config</code> and <code>~/.aws/credentials</code>, with how each one logs in and its region. <b>This screen is built.</b> Skipped when <code>--profile</code> or <code>AWS_PROFILE</code> is given.",
+ case:"<b>Use case:</b> \"Which account am I looking at?\" Lists the profiles in <code>~/.aws/config</code> and <code>~/.aws/credentials</code>, with how each one logs in and its region. Skipped when <code>--profile</code> or <code>AWS_PROFILE</code> is given.",
  html: `<div class="bar"><span class="brand">binnacle</span><span class="d">no profile picked yet</span></div><div class="body">
  <div style="padding:4px 8px"><span class="brand" style="background:var(--violet)">Pick an AWS profile</span><br><br>
  <div class="d">5 profiles</div><br>
@@ -348,13 +345,13 @@ S.picker = {
 // the screen itself. Arrows between screens are in `edges`.
 const N = {
  picker:  {q:"Which account?", built:true, keys:[]},
- home:    {q:"Is everything up?", keys:[["e","other environment"]]},
- service: {q:"What is this app doing?", keys:[["tab / s","more tabs"]]},
- logs:    {q:"Why did that request fail?", keys:[["r","one request"],["t","same time, other env"]]},
- diff:    {q:"What differs, prod vs staging?", keys:[["p","pick another service"]]},
+ home:    {built:true, q:"Is everything up?", keys:[["e","other environment"]]},
+ service: {built:true, q:"What is this app doing?", keys:[["tab / s","more tabs"]]},
+ logs:    {built:true, q:"Why did that request fail?", keys:[["r","one request"],["t","same time, other env"]]},
+ diff:    {built:true, q:"What differs, prod vs staging?", keys:[["p","pick another service"]]},
  palette: {q:"Take me there.", keys:[]},
  deploy:  {q:"Did my push land?", keys:[["l","opens Logs"]]},
- wiring:  {q:"Are the apps linked right?", keys:[["enter","both sides"]]},
+ wiring:  {built:true, q:"Are the apps linked right?", keys:[["m","link two settings"]]},
  changes: {q:"Who changed what?", keys:[["enter","full event"]]},
  risks:   {q:"What to fix, what it costs?", keys:[["enter","how to fix"]]},
 };
@@ -366,6 +363,7 @@ const edges = [
  ["home","service","enter","right","left"],
  ["service","logs","l","right","left"],
  ["service","diff","d","bottom","top"],
+ ["diff","wiring","v","right","left"],
  ["home","checks","enter on an alert","bottom","top"],
  ["palette","checks","enter","right","left"],
 ];
@@ -388,10 +386,10 @@ function buildMap(){
      <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs></svg>
    <div class="startpill" id="node-start" style="grid-column:1;grid-row:1">binnacle starts</div>
    ${at("home",2,1)}${at("service",3,1)}${at("logs",4,1)}
-   ${at("picker",1,2)}${at("diff",3,2)}
+   ${at("picker",1,2)}${at("diff",3,2)}${at("wiring",4,2)}
    ${at("palette",1,3)}
    <div class="group" id="node-checks" style="grid-row:3"><span class="t">Checks · reached from Home or the palette</span>
-     ${["deploy","wiring","changes","risks"].map(nodeHTML).join("")}</div>`;
+     ${["deploy","changes","risks"].map(nodeHTML).join("")}</div>`;
   map.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
 }
 

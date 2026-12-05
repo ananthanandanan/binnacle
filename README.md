@@ -6,7 +6,8 @@ A binnacle is the stand in front of a ship's wheel that holds the compass. This 
 for AWS: pick a profile, see your services, and check their status, logs, and settings without
 long AWS CLI commands or walls of JSON.
 
-> **Status:** early. The project builds, but there is nothing useful to run yet.
+> **Status:** early but usable. Home, Service, Logs, the Settings diff, and the Wiring check work.
+> Deploy watch, CloudTrail changes, and risks and cost are still to come.
 
 ## What it will do
 
