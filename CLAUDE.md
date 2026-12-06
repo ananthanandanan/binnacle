@@ -5,7 +5,8 @@ as one binary. Read [`docs/design.md`](docs/design.md) before planning any work.
 mockups are in [`docs/mockups.html`](docs/mockups.html).
 
 Status: phases 1 and 2 are built (picker, Home, Service, Logs, Settings diff, Wiring check, and
-the `:` palette with profile and region switching). Next: phases 3 and 4 (see design.md).
+the `:` palette with profile and region switching). Phase 3 has started: Deploy watch (`w`, ECS) is
+built. Next: stacks, RDS, secret names, then phase 4 (see design.md).
 
 ## Rules
 

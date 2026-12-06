@@ -30,6 +30,9 @@ type Task struct {
 	// container in task exited".
 	StopReason string
 	Containers []TaskContainer
+	// IP is the task's private address, which a load balancer uses as the
+	// target ID; "" when the task has no network card of its own.
+	IP string
 }
 
 // TaskContainer is one container of a task.
@@ -59,11 +62,21 @@ func Tasks(ctx context.Context, profile string, s Service) ([]Task, error) {
 	if err != nil {
 		return nil, err
 	}
-	client := ecs.NewFromConfig(cfg)
+	out, err := listTasks(ctx, ecs.NewFromConfig(cfg), s,
+		ecstypes.DesiredStatusRunning, ecstypes.DesiredStatusStopped)
+	if err != nil {
+		return nil, err
+	}
+	return SortTasks(out), nil
+}
+
+// listTasks reads the tasks of s that ECS wants in each of the given
+// states, with ecs:ListTasks once per state and ecs:DescribeTasks.
+func listTasks(ctx context.Context, client *ecs.Client, s Service, want ...ecstypes.DesiredStatus) ([]Task, error) {
 	var arns []string
-	for _, want := range []ecstypes.DesiredStatus{ecstypes.DesiredStatusRunning, ecstypes.DesiredStatusStopped} {
+	for _, w := range want {
 		pages := ecs.NewListTasksPaginator(client, &ecs.ListTasksInput{
-			Cluster: aws.String(s.Cluster), ServiceName: aws.String(s.Name), DesiredStatus: want,
+			Cluster: aws.String(s.Cluster), ServiceName: aws.String(s.Name), DesiredStatus: w,
 		})
 		for pages.HasMorePages() {
 			page, err := pages.NextPage(ctx)
@@ -87,7 +100,7 @@ func Tasks(ctx context.Context, profile string, s Service) ([]Task, error) {
 			out = append(out, fromECSTask(t))
 		}
 	}
-	return SortTasks(out), nil
+	return out, nil
 }
 
 // fromECSTask turns an ECS task into a Task.
@@ -117,6 +130,11 @@ func fromECSTask(t ecstypes.Task) Task {
 			tc.ExitCode, tc.HasExit = int(*c.ExitCode), true
 		}
 		task.Containers = append(task.Containers, tc)
+		for _, n := range c.NetworkInterfaces {
+			if task.IP == "" {
+				task.IP = aws.ToString(n.PrivateIpv4Address)
+			}
+		}
 	}
 	return task
 }

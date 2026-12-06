@@ -160,3 +160,34 @@ func TestDemoSettingsShowEachCase(t *testing.T) {
 		t.Errorf("prod ledger-api should have an env file, has %d", ledgerProd.EnvFiles)
 	}
 }
+
+func TestRolloutMovesAlong(t *testing.T) {
+	snap, _ := List(context.Background(), "acme-staging")
+	var s inventory.Service
+	for _, x := range snap.Services {
+		if x.State == inventory.StateDeploying {
+			s = x
+		}
+	}
+	key := "acme-staging/" + s.Name
+	defer watched.Delete(key)
+	var last inventory.StepState = -1
+	for step := range 5 {
+		watched.Store(key, time.Now().Add(-time.Duration(step)*stepEvery-time.Second))
+		r, err := Rollout(context.Background(), "acme-staging", s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, ok := inventory.RolloutProgress(r)
+		if !ok {
+			t.Fatalf("step %d: no progress", step)
+		}
+		if step < 4 && p.State != inventory.StepWorking {
+			t.Errorf("step %d: want working, got %v", step, p.State)
+		}
+		last = p.State
+	}
+	if last != inventory.StepDone {
+		t.Errorf("the demo rollout should finish, got %v", last)
+	}
+}

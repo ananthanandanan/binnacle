@@ -315,6 +315,9 @@ func (a App) updateLogs(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		default:
 			a.screen = v.back
 			a.logs = logView{read: v.read, gen: v.gen + 1} // stops the polling
+			if v.back == screenWatch {
+				return a.backToWatch()
+			}
 		}
 	case "/":
 		if !v.loading && v.err == nil {

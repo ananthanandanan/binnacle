@@ -72,6 +72,15 @@ func (p regionPin) tasks(f inventory.TasksFunc) inventory.TasksFunc {
 	}
 }
 
+func (p regionPin) rollout(f inventory.RolloutFunc) inventory.RolloutFunc {
+	if f == nil || p.region == "" {
+		return f
+	}
+	return func(ctx context.Context, profile string, s inventory.Service) (inventory.Rollout, error) {
+		return f(p.ctx(ctx, profile), profile, s)
+	}
+}
+
 func (p regionPin) lookup(f LookupFunc) LookupFunc {
 	if f == nil || p.region == "" {
 		return f

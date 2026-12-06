@@ -22,6 +22,7 @@ type tasksView struct {
 	at      time.Time // when the tasks were read
 	cursor  int
 	note    string
+	back    screen // where esc goes: the Service screen, or Deploy watch
 }
 
 // tasksMsg is the answer to reading the tasks of one service.
@@ -42,9 +43,13 @@ func (a App) WithTasks(f inventory.TasksFunc) App {
 
 // openTasks shows the Tasks screen for the open service and reads them.
 func (a App) openTasks() (App, tea.Cmd) {
-	a.screen = screenTasks
 	read := a.pin().tasks(a.tasks.read)
-	a.tasks = tasksView{read: a.tasks.read, loading: true}
+	back := screenService
+	if a.screen == screenTasks && a.tasks.back != 0 {
+		back = a.tasks.back // r keeps where esc goes
+	}
+	a.screen = screenTasks
+	a.tasks = tasksView{read: a.tasks.read, loading: true, back: back}
 	profile, target := a.profile.Name, a.svc.target
 	if read == nil {
 		return a, func() tea.Msg { return tasksMsg{profile: profile, target: target, err: errNoAWS} }
@@ -72,6 +77,9 @@ func (a App) updateTasks(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "q":
 		return a, tea.Quit
 	case "esc":
+		if v.back == screenWatch {
+			return a.backToWatch()
+		}
 		a.screen = screenService
 	case "r":
 		if !v.loading {

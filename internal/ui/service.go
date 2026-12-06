@@ -181,6 +181,15 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			break
 		}
 		return a.openTasks()
+	case "w":
+		if v.loading || v.err != nil {
+			break
+		}
+		if v.target.Kind != inventory.KindECS {
+			v.note = "Deploy watch is for ECS services only, for now."
+			break
+		}
+		return a.openWatch()
 	case "c":
 		cmds := a.commands()
 		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
@@ -233,10 +242,10 @@ func (a App) serviceBody() string {
 	}
 	// The longest keys line that fits; ? help lists them all.
 	for _, k := range []string{
-		"v check keys · e every env · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
-		"v keys · e envs · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
-		"v keys · e envs · t tasks · l logs · d diff · c copy · esc back · ? help · q quit",
-		"v keys · e envs · t tasks · l logs · d diff · esc back · ? help",
+		"w watch deploy · v check keys · e every env · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
+		"w watch · v keys · e envs · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
+		"w watch · v keys · e envs · t tasks · l logs · d diff · c copy · esc back · ? help · q quit",
+		"w watch · v keys · e envs · t tasks · l logs · d diff · esc back · ? help",
 	} {
 		keys = scroll + k
 		if ansi.StringWidth(keys) <= width {

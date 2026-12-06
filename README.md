@@ -6,8 +6,8 @@ A binnacle is the stand in front of a ship's wheel that holds the compass. This 
 for AWS: pick a profile, see your services, and check their status, logs, and settings without
 long AWS CLI commands or walls of JSON.
 
-> **Status:** early but usable. Home, Service, Logs, the Settings diff, and the Wiring check work.
-> Deploy watch, CloudTrail changes, and risks and cost are still to come.
+> **Status:** early but usable. Home, Service, Logs, the Settings diff, the Wiring check, and Deploy
+> watch (ECS) work. CloudTrail changes, and risks and cost are still to come.
 
 ## What it will do
 
@@ -16,6 +16,10 @@ long AWS CLI commands or walls of JSON.
   logs, and settings.
 - Show an ECS service's tasks (`t` on a service): which are running or starting, and why recent
   ones stopped, with each container's exit code. `l` reads one task's logs.
+- Watch an ECS deploy (`w` on a service): the new version and its image, new tasks starting, the
+  load balancer's health checks, the old version stopping, and done or failed with AWS's reason.
+  It reads again every 5 seconds until the deploy ends. Health checks need
+  `elasticloadbalancing:DescribeTargetHealth`; every call it makes is free.
 - In the logs, `t` jumps to the same time in the same app's other environments.
 - Compare the settings of two services side by side. Secret values are never shown, only short
   fingerprints, so you can tell "same" from "different".

@@ -77,8 +77,10 @@ type Deployment struct {
 	Reason  string // why the rollout is in that state, in AWS's words
 	Version string // the task definition, like storefront-api:42
 	Started time.Time
-	// Running and Desired are this deploy's task counts.
-	Running, Desired int
+	Updated time.Time // when ECS last changed it; for a finished deploy, about when it finished
+	// Running, Desired, and Pending are this deploy's task counts. Failed
+	// counts tasks that failed to start or stay up during the deploy.
+	Running, Desired, Pending, Failed int
 }
 
 // Event is one line from an ECS service's event log.

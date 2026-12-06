@@ -1,6 +1,6 @@
 # Binnacle design
 
-Status: phases 1 and 2 are built. Phase 3 is next.
+Status: phases 1 and 2 are built. Phase 3 has started: Deploy watch (ECS) is built.
 
 A binnacle is the stand in front of a ship's wheel that holds the compass. The helmsman checks it at
 a glance. This tool does the same for an AWS account: one look tells you where you stand.
@@ -45,7 +45,7 @@ and Ledger.
 | 1 | Home | Is everything up? Status, last deploy, and commit per service and environment, plus a "needs attention" list. | No. Grouping into products does. |
 | 2 | Service | What is this service doing? Tasks, deployment, health check, image, size, URL, stack. A **Command behind this** box shows the AWS CLI calls the tool made, so every answer can be checked and the commands learned. | No |
 | 3 | Logs | Why did that request fail? Live logs with a filter, a jump to all lines of one request, and a jump to the same time in the other environment. | No |
-| 4 | Deploy watch | I pushed. Did it land? Follows the CI run, image push, stack update, task rollout, and health check in order. Can notify when done. | No |
+| 4 | Deploy watch | I pushed. Did it land? `w` on an ECS service follows the rollout step by step: the new version and its image, new tasks starting, the load balancer's health checks (`elasticloadbalancing:DescribeTargetHealth`), the old version stopping, and done or failed with AWS's reason. It reads again every 5 seconds until the deploy ends. Later: the CI run, image push, and stack update before it, App Runner, and a notice when done. | No |
 | 5 | Settings diff | What is different between two services? Environment variables side by side. Secret-backed values show a short fingerprint, so you see same or different without the value. Catches "staging uses production's key". | No. You pick any two services, or the config file pairs them. |
 | 6 | Wiring check | Are the apps linked correctly? `v` on the Settings diff reads the secrets on it, after asking, and shows which values match, which differ, which match under another name (a shared secret like Storefront's `LEDGER_SHARED_SECRET` and Ledger's `STOREFRONT_SHARED_SECRET`), and which keys a service asks for that its secret lacks. `m` links two settings by hand, for a shared secret changed on one side only: the pair then shows "should match" when the values differ. `v` on the Service screen checks one service's secret keys. `e` on the Service screen shows the app in every environment: one column per service of the same app in every profile (the same name, or the same name without words like dev, staging, or prod), with equal values given the same letter (`A B B`), the odd one out colored, and a missing key first. | No. You pick the two services. |
 | 7 | Who changed what | CloudTrail write actions, newest first, production in red, shared keys marked. | No |
@@ -76,6 +76,7 @@ flowchart LR
     service -->|"d"| diff
     service -->|"e"| across["Every environment<br/>one app, a column per environment"]
     service -->|"v, then y"| keys["Secret keys<br/>is every key there?"]
+    service -->|"w"| watch
     service -->|"tab / s"| service_tabs["Service tabs<br/>(settings, tasks, ...)"]
 
     logs["3 · Logs<br/>live, filtered"]
@@ -100,8 +101,8 @@ flowchart LR
     risks -->|"enter"| risk_detail["Details and how to fix"]
 ```
 
-Not decided yet: the keys for switching profile and region inside the tool. They could be palette
-commands (`:profile`, `:region`) or their own keys.
+Profile and region are switched in the palette (`profile NAME`, `region NAME`), with no keys of
+their own.
 
 ## How you move through ECS
 
@@ -156,7 +157,8 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
 1. Profile picker, Home, list and filter, ECS and App Runner detail, logs, Command behind this,
    the `:` palette, image tags on Home, Logs `t`, and the Tasks screen. (Built.)
 2. Settings diff and wiring check. (Built.)
-3. Deploy watch, map view, Amplify, RDS, stacks, secrets (names only).
+3. Deploy watch (built for ECS, without CI), map view, Amplify, RDS, stacks, secrets (names
+   only).
 4. Who changed what (CloudTrail), then risks and cost.
 5. Maybe: safe actions on non-production only, with confirmation.
 

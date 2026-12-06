@@ -176,8 +176,11 @@ func fromECS(s ecstypes.Service, cluster string) Service {
 			Reason:  aws.ToString(d.RolloutStateReason),
 			Version: lastPart(aws.ToString(d.TaskDefinition)),
 			Started: aws.ToTime(d.CreatedAt),
+			Updated: aws.ToTime(d.UpdatedAt),
 			Running: int(d.RunningCount),
 			Desired: int(d.DesiredCount),
+			Pending: int(d.PendingCount),
+			Failed:  int(d.FailedTasks),
 		}
 		// The current deploy goes first.
 		if dep.Status == "PRIMARY" {
