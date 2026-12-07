@@ -1,6 +1,7 @@
 # Binnacle design
 
-Status: phases 1 and 2 are built. Phase 3 has started: Deploy watch (ECS) is built.
+Status: phases 1 and 2 are built. Phase 3 is mostly built: Deploy watch (ECS), and the stacks,
+databases, and secret names lists.
 
 A binnacle is the stand in front of a ship's wheel that holds the compass. The helmsman checks it at
 a glance. This tool does the same for an AWS account: one look tells you where you stand.
@@ -50,7 +51,8 @@ and Ledger.
 | 6 | Wiring check | Are the apps linked correctly? `v` on the Settings diff reads the secrets on it, after asking, and shows which values match, which differ, which match under another name (a shared secret like Storefront's `LEDGER_SHARED_SECRET` and Ledger's `STOREFRONT_SHARED_SECRET`), and which keys a service asks for that its secret lacks. `m` links two settings by hand, for a shared secret changed on one side only: the pair then shows "should match" when the values differ. `v` on the Service screen checks one service's secret keys. `e` on the Service screen shows the app in every environment: one column per service of the same app in every profile (the same name, or the same name without words like dev, staging, or prod), with equal values given the same letter (`A B B`), the odd one out colored, and a missing key first. | No. You pick the two services. |
 | 7 | Who changed what | CloudTrail write actions, newest first, production in red, shared keys marked. | No |
 | 8 | Risks and cost | Security gaps, image scan results, unused resources, this month's cost by product and environment. | No. Cost by product does. |
-| 9 | Command palette | Press `:` and type a few letters to jump anywhere: Home, a service, `profile NAME` to switch profile, `region NAME` to look at the same profile in another region. Saved views may live here later. | No |
+| 9 | Command palette | Press `:` and type a few letters to jump anywhere: Home, a service, `stacks`, `databases`, `secrets`, `profile NAME` to switch profile, `region NAME` to look at the same profile in another region. Saved views may live here later. | No |
+| 10 | Stacks, databases, secret names | Lists reached from the palette. Stacks: status, worst first, and why one failed. Databases: engine, size, Multi-AZ, encryption, open to the internet, and which services have its address in their settings. Secret names (never values): when each changed and was last read, whether it rotates, and which services use it, so unused ones stand out. The Service screen's Links section shows its stack and database. `secretsmanager:ListSecrets` is billed (about $0.05 per 10,000 calls); the rest is free. | No |
 
 ## How the screens connect
 
@@ -157,8 +159,8 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
 1. Profile picker, Home, list and filter, ECS and App Runner detail, logs, Command behind this,
    the `:` palette, image tags on Home, Logs `t`, and the Tasks screen. (Built.)
 2. Settings diff and wiring check. (Built.)
-3. Deploy watch (built for ECS, without CI), map view, Amplify, RDS, stacks, secrets (names
-   only).
+3. Deploy watch (built for ECS, without CI), RDS, stacks, and secret names (built: `:stacks`,
+   `:databases`, `:secrets`, and the Links section on the Service screen), map view, Amplify.
 4. Who changed what (CloudTrail), then risks and cost.
 5. Maybe: safe actions on non-production only, with confirmation.
 

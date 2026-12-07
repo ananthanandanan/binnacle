@@ -50,7 +50,7 @@ func MainImage(service string, cs []Container) string {
 	return ""
 }
 
-// addECSImages sets Image on each ECS service, with one
+// addECSImages sets Image, Secrets, and DBHosts on each ECS service, with one
 // ecs:DescribeTaskDefinition per version (services sharing a version share
 // the call). If a call fails, those services keep no image and the error is
 // returned; the others still get theirs.
@@ -92,6 +92,7 @@ func addECSImages(ctx context.Context, lim limiter, client *ecs.Client, services
 		}
 		for _, j := range byVersion[versions[i]] {
 			services[j].Image = MainImage(services[j].Name, d.Containers)
+			services[j].Secrets, services[j].DBHosts = d.Service.Secrets, d.Service.DBHosts
 		}
 		return nil
 	})
@@ -100,7 +101,7 @@ func addECSImages(ctx context.Context, lim limiter, client *ecs.Client, services
 
 // addAppRunnerImages sets Image on each App Runner service that runs an
 // image, with one apprunner:DescribeService each. Services built from code
-// keep no image.
+// keep no image. It also links each to its secrets and databases.
 func addAppRunnerImages(ctx context.Context, lim limiter, client *apprunner.Client, services []Service) error {
 	var (
 		mu       sync.Mutex
@@ -123,8 +124,9 @@ func addAppRunnerImages(ctx context.Context, lim limiter, client *apprunner.Clie
 			}
 			return nil
 		}
-		if s := res.Service; s != nil && s.SourceConfiguration != nil && s.SourceConfiguration.ImageRepository != nil {
-			services[i].Image = aws.ToString(s.SourceConfiguration.ImageRepository.ImageIdentifier)
+		if res.Service != nil {
+			d := fromAppRunnerService(*res.Service)
+			services[i].Image, services[i].Secrets, services[i].DBHosts = d.Service.Image, d.Service.Secrets, d.Service.DBHosts
 		}
 		return nil
 	})

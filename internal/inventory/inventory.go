@@ -8,8 +8,11 @@ package inventory
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
+
+	"github.com/ananthanandanan/binnacle/internal/settings"
 )
 
 // Kind is the AWS service that runs an app.
@@ -68,6 +71,12 @@ type Service struct {
 	// first. Both are empty for App Runner.
 	Deployments []Deployment
 	Events      []Event
+
+	// Secrets are where its secret settings come from, and DBHosts the RDS
+	// addresses in its other settings. They link it to the secret names and
+	// databases lists. Both are empty when its settings could not be read.
+	Secrets []settings.Ref
+	DBHosts []string
 }
 
 // Deployment is one ECS deploy: the version it rolls out and how far it is.
@@ -159,4 +168,22 @@ func Since(now, t time.Time) string {
 		return fmt.Sprintf("%dh", int(d.Hours()))
 	}
 	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}
+
+// Link sets s.Secrets and s.DBHosts from settings, and from the plain values
+// they came from. Only addresses are kept from a value, never the value.
+func (s *Service) Link(list []settings.Setting, values []string) {
+	s.Secrets, s.DBHosts = nil, nil
+	for _, st := range list {
+		if st.Kind == settings.Secret {
+			s.Secrets = append(s.Secrets, st.From)
+		}
+	}
+	for _, v := range values {
+		for _, h := range RDSHosts(v) {
+			if !slices.Contains(s.DBHosts, h) {
+				s.DBHosts = append(s.DBHosts, h)
+			}
+		}
+	}
 }

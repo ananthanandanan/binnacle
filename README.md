@@ -7,7 +7,8 @@ for AWS: pick a profile, see your services, and check their status, logs, and se
 long AWS CLI commands or walls of JSON.
 
 > **Status:** early but usable. Home, Service, Logs, the Settings diff, the Wiring check, and Deploy
-> watch (ECS) work. CloudTrail changes, and risks and cost are still to come.
+> watch (ECS), and the stacks, databases, and secret names lists work. CloudTrail changes, and risks
+> and cost are still to come.
 
 ## What it will do
 
@@ -20,6 +21,12 @@ long AWS CLI commands or walls of JSON.
   load balancer's health checks, the old version stopping, and done or failed with AWS's reason.
   It reads again every 5 seconds until the deploy ends. Health checks need
   `elasticloadbalancing:DescribeTargetHealth`; every call it makes is free.
+- List CloudFormation stacks (`:stacks`, worst first, with why one failed), RDS databases
+  (`:databases`: engine, Multi-AZ, encryption, open to the internet, and which services use each),
+  and secret names (`:secrets`: Secrets Manager and Parameter Store, names only, and which
+  services use each). The Service screen shows the stack that made the service and the database
+  its settings point at. Listing secrets calls `secretsmanager:ListSecrets`, which AWS bills at about
+  $0.05 per 10,000 calls; every other call here is free.
 - In the logs, `t` jumps to the same time in the same app's other environments.
 - Compare the settings of two services side by side. Secret values are never shown, only short
   fingerprints, so you can tell "same" from "different".

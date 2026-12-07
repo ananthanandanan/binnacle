@@ -191,3 +191,31 @@ func TestRolloutMovesAlong(t *testing.T) {
 		t.Errorf("the demo rollout should finish, got %v", last)
 	}
 }
+
+func TestResourcesAnswerAndLink(t *testing.T) {
+	ctx := context.Background()
+	for _, p := range []string{"acme-dev", "acme-staging", "acme-prod"} {
+		stacks, err1 := Stacks(ctx, p)
+		dbs, err2 := Databases(ctx, p)
+		secrets, err3 := SecretNames(ctx, p)
+		if err1 != nil || err2 != nil || err3 != nil || len(stacks) == 0 || len(dbs.Databases) == 0 || len(secrets.Secrets) == 0 {
+			t.Fatalf("%s: %v %v %v", p, err1, err2, err3)
+		}
+		snap, _ := List(ctx, p)
+		for _, s := range snap.Services {
+			if s.Name == "ledger-reports" {
+				continue
+			}
+			used := false
+			for _, d := range dbs.Databases {
+				used = used || d.Uses(s)
+			}
+			if !used {
+				t.Errorf("%s/%s should use a database", p, s.Name)
+			}
+			if _, found, _ := StackOf(ctx, p, s); !found {
+				t.Errorf("%s/%s should be in a stack", p, s.Name)
+			}
+		}
+	}
+}

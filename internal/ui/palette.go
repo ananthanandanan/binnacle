@@ -27,7 +27,12 @@ func (a App) canPalette() bool {
 
 // paletteItems is everything the palette can do from here.
 func (a App) paletteItems() []palette.Item {
-	items := []palette.Item{{Kind: palette.Home, Hint: "the service list"}}
+	items := []palette.Item{
+		{Kind: palette.Home, Hint: "the service list"},
+		{Kind: palette.Stacks, Hint: "CloudFormation stacks and their status"},
+		{Kind: palette.Databases, Hint: "RDS databases and who uses them"},
+		{Kind: palette.Secrets, Hint: "secret names and who uses them; never values"},
+	}
 	for i, s := range a.home.snap.Services {
 		hint := string(s.Kind)
 		if s.Cluster != "" {
@@ -121,6 +126,12 @@ func (a App) runPalette(it palette.Item) (tea.Model, tea.Cmd) {
 		return a.switchRegion(it.Name)
 	case palette.Quit:
 		return a, tea.Quit
+	case palette.Stacks:
+		return a.openResources(resStacks)
+	case palette.Databases:
+		return a.openResources(resDatabases)
+	case palette.Secrets:
+		return a.openResources(resSecrets)
 	}
 	return a, nil
 }
@@ -148,7 +159,7 @@ func (a App) paletteBody() string {
 	var b strings.Builder
 	b.WriteString(a.colored(":", colorAccent) + " " + a.pal.query + "▌\n\n")
 	if len(found) == 0 {
-		b.WriteString(hintStyle.Render("  Nothing matches. Try home, a service, profile NAME, or region NAME.") + "\n")
+		b.WriteString(hintStyle.Render("  Nothing matches. Try home, a service, stacks, profile NAME, or region NAME.") + "\n")
 	}
 	cursor := min(a.pal.cursor, max(0, len(found)-1))
 	if len(found) > room {

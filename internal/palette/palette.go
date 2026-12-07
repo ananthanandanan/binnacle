@@ -1,5 +1,6 @@
 // Package palette finds the commands that match what the user typed after
-// pressing : (go to Home, open a service, switch profile or region, quit).
+// pressing : (go to Home, open a service, list stacks, databases, or
+// secret names, switch profile or region, quit).
 // It only ranks text. The ui package runs the command that is picked.
 package palette
 
@@ -13,11 +14,14 @@ import (
 type Kind int
 
 const (
-	Home    Kind = iota // go to Home
-	Service             // open a service on Home's list
-	Profile             // switch to another profile
-	Region              // look at another region with the same profile
-	Quit                // leave binnacle
+	Home      Kind = iota // go to Home
+	Service               // open a service on Home's list
+	Profile               // switch to another profile
+	Region                // look at another region with the same profile
+	Quit                  // leave binnacle
+	Stacks                // list the CloudFormation stacks
+	Databases             // list the RDS databases
+	Secrets               // list the secret names
 )
 
 // Item is one command. Name is what it acts on (a service, a profile, a
@@ -32,7 +36,7 @@ type Item struct {
 // Text is the item as the user sees it and types it, like
 // "profile acme-dev" or "home".
 func (i Item) Text() string {
-	word := [...]string{"home", "service", "profile", "region", "quit"}[i.Kind]
+	word := [...]string{"home", "service", "profile", "region", "quit", "stacks", "databases", "secrets"}[i.Kind]
 	if i.Name == "" {
 		return word
 	}

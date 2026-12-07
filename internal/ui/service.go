@@ -31,6 +31,21 @@ type serviceView struct {
 	waiting bool               // reading secrets
 	keys    []settings.Setting // the secret settings with what reading found; nil before v
 	read    int                // how many secrets were read
+
+	// The CloudFormation stack that made the service, read next to it.
+	stack        inventory.Stack
+	stackFound   bool
+	stackErr     error
+	stackLoading bool
+}
+
+// stackMsg is the answer to finding a service's stack.
+type stackMsg struct {
+	profile string
+	target  inventory.Service
+	stack   inventory.Stack
+	found   bool
+	err     error
 }
 
 // serviceSecretsMsg is what reading the service's secrets gave.
@@ -66,8 +81,23 @@ func (a App) WithDetail(f inventory.DetailFunc) App {
 // skips answers kept in the cache, for the r (refresh) key.
 func (a App) openService(s inventory.Service, fresh bool) (App, tea.Cmd) {
 	a.screen = screenService
-	a.svc = serviceView{describe: a.svc.describe, target: s, loading: true}
-	return a, a.detailCmd(fresh)
+	a.svc = serviceView{describe: a.svc.describe, target: s, loading: true, stackLoading: a.rf.stackOf != nil}
+	return a, tea.Batch(a.detailCmd(fresh), a.stackCmd())
+}
+
+// stackCmd finds the stack that made the open service, in the background.
+// It is nil when finding stacks is turned off.
+func (a App) stackCmd() tea.Cmd {
+	of, profile, target, pin := a.rf.stackOf, a.profile.Name, a.svc.target, a.pin()
+	if of == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
+		defer cancel()
+		st, found, err := of(pin.ctx(ctx, profile), profile, target)
+		return stackMsg{profile: profile, target: target, stack: st, found: found, err: err}
+	}
 }
 
 // detailCmd reads the service in the background. The answer comes back to
@@ -246,6 +276,7 @@ func (a App) serviceBody() string {
 		"w watch · v keys · e envs · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
 		"w watch · v keys · e envs · t tasks · l logs · d diff · c copy · esc back · ? help · q quit",
 		"w watch · v keys · e envs · t tasks · l logs · d diff · esc back · ? help",
+		"w watch · v keys · e envs · t tasks · l logs · d diff · ? help",
 	} {
 		keys = scroll + k
 		if ansi.StringWidth(keys) <= width {
@@ -305,6 +336,9 @@ func (a App) serviceLines(width int) []string {
 		from := count(len(secrets.Needs(a.profile.Name, d.Settings)), "secret")
 		add("  " + count(n, "setting") + " from " + from + hintStyle.Render(" · press v to check every key is there"))
 	}
+
+	section("Links")
+	add(a.serviceLinks(width)...)
 
 	if s.Kind == inventory.KindAppRunner {
 		section("Service")
@@ -567,4 +601,48 @@ func (a App) keyLines(width int) []string {
 	}
 	out = append(out, "  "+a.colored("✔", colorGood)+" "+all+" (read "+count(a.svc.read, "secret")+"; values are never shown)")
 	return out
+}
+
+// serviceLinks are the stack that made the service and the databases its
+// settings point at.
+func (a App) serviceLinks(width int) []string {
+	v := a.svc
+	var stack string
+	switch {
+	case a.rf.stackOf == nil:
+		stack = hintStyle.Render("not read")
+	case v.stackLoading:
+		stack = hintStyle.Render("reading…")
+	case v.stackErr != nil:
+		stack = a.colored("cannot read: "+oneLine(v.stackErr), colorWarn)
+	case !v.stackFound:
+		stack = hintStyle.Render("none; not made with CloudFormation, or made in another way")
+	default:
+		stack = v.stack.Name + " · " + a.healthText(v.stack.Status)
+		if t := v.stack.LastChange(); !t.IsZero() {
+			stack += hintStyle.Render(" · changed " + ago(v.detail.At, t))
+		}
+	}
+	var dbs []string
+	for _, h := range v.detail.Service.DBHosts {
+		if name := inventory.DatabaseName(h); !slices.Contains(dbs, name) {
+			dbs = append(dbs, name)
+		}
+	}
+	db := strings.Join(dbs, ", ")
+	if db == "" {
+		db = hintStyle.Render("none named in plain settings (a secret may hold it)")
+	}
+	rows := a.pairs([][2]string{{"Stack", stack}, {"Database", db}})
+	out := rows[:1:1]
+	if v.stackFound && v.stack.Reason != "" && inventory.StackHealth(v.stack.Status) != inventory.HealthOK {
+		out = append(out, wrap("Why: "+v.stack.Reason, width, "            ", hintStyle)...)
+	}
+	out = append(out, rows[1])
+	return append(out, hintStyle.Render("  : stacks, : databases, and : secrets list them all."))
+}
+
+// oneLine is an error's text on one line.
+func oneLine(err error) string {
+	return strings.Join(strings.Fields(err.Error()), " ")
 }

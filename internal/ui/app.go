@@ -25,11 +25,12 @@ const (
 	screenHome
 	screenService
 	screenLogs
-	screenPick   // pick the service to compare settings with
-	screenDiff   // the Settings diff
-	screenAcross // one app in every environment
-	screenTasks  // the tasks of one ECS service
-	screenWatch  // Deploy watch: one ECS service's rollout
+	screenPick      // pick the service to compare settings with
+	screenDiff      // the Settings diff
+	screenAcross    // one app in every environment
+	screenTasks     // the tasks of one ECS service
+	screenWatch     // Deploy watch: one ECS service's rollout
+	screenResources // stacks, databases, or secret names
 )
 
 var (
@@ -82,15 +83,17 @@ type App struct {
 	height int
 	isDark bool // whether the terminal has a dark background
 	lookup LookupFunc
-	ident  identity    // the account of the picked profile
-	demo   bool        // showing made-up data (--demo)
-	home   home        // the Home screen's service list
-	svc    serviceView // the Service screen
-	logs   logView     // the Logs screen
-	diff   diffView    // the pick and Settings diff screens
-	across acrossView  // the every-environment view
-	tasks  tasksView   // the Tasks screen
-	watch  watchView   // Deploy watch
+	ident  identity      // the account of the picked profile
+	demo   bool          // showing made-up data (--demo)
+	home   home          // the Home screen's service list
+	svc    serviceView   // the Service screen
+	logs   logView       // the Logs screen
+	diff   diffView      // the pick and Settings diff screens
+	across acrossView    // the every-environment view
+	tasks  tasksView     // the Tasks screen
+	watch  watchView     // Deploy watch
+	res    resourcesView // the stacks, databases, or secret names list
+	rf     resourceFuncs // how those lists are read
 	// readSecret reads a secret for the Wiring check (v on the diff).
 	readSecret secrets.ReadFunc
 	help       bool        // showing the keys for the current screen
@@ -282,6 +285,18 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case resourcesMsg:
+		if a.screen == screenResources && msg.gen == a.res.gen {
+			a = a.loadedResources(msg)
+		}
+		return a, nil
+
+	case stackMsg:
+		if a.screen == screenService && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
+			a.svc.stack, a.svc.stackFound, a.svc.stackErr, a.svc.stackLoading = msg.stack, msg.found, msg.err, false
+		}
+		return a, nil
+
 	case watchTickMsg:
 		if a.screen == screenWatch && msg.gen == a.watch.gen && !a.watch.loading {
 			a.watch.loading = true
@@ -339,6 +354,8 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a.updateTasks(msg)
 		case screenWatch:
 			return a.updateWatch(msg)
+		case screenResources:
+			return a.updateResources(msg)
 		}
 	}
 
@@ -404,6 +421,8 @@ func (a App) content() string {
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.tasksBody())
 	case screenWatch:
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.watchBody())
+	case screenResources:
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.resourcesBody())
 	default:
 		return a.topBar() + "\n" + a.picker.View()
 	}

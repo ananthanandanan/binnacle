@@ -116,6 +116,7 @@ func fromTaskDefinition(d *Detail, td ecstypes.TaskDefinition) {
 	d.Memory = memoryText(aws.ToString(td.Memory))
 	d.TaskRole = lastPart(aws.ToString(td.TaskRoleArn))
 	d.ExecutionRole = lastPart(aws.ToString(td.ExecutionRoleArn))
+	var values []string // plain values, only to find database addresses in
 	for _, c := range td.ContainerDefinitions {
 		// A container is essential unless it says it is not.
 		ctr := Container{
@@ -139,8 +140,12 @@ func fromTaskDefinition(d *Detail, td ecstypes.TaskDefinition) {
 		if lc := c.LogConfiguration; lc != nil {
 			d.Logs = append(d.Logs, logSource(ctr.Name, string(lc.LogDriver), lc.Options))
 		}
+		for _, e := range c.Environment {
+			values = append(values, aws.ToString(e.Value))
+		}
 	}
 	d.Logs = logs.Sources(d.Logs)
+	d.Service.Link(d.Settings, values)
 }
 
 // logSource reads where a container sends its logs from its log settings.
@@ -210,6 +215,7 @@ func fromAppRunnerService(s artypes.Service) Detail {
 			d.Service.Image = d.Source
 			if ic := sc.ImageRepository.ImageConfiguration; ic != nil {
 				d.Settings = appRunnerSettings(ic.RuntimeEnvironmentVariables, ic.RuntimeEnvironmentSecrets)
+				d.Service.Link(d.Settings, slices.Collect(maps.Values(ic.RuntimeEnvironmentVariables)))
 			}
 		case sc.CodeRepository != nil:
 			d.Source = aws.ToString(sc.CodeRepository.RepositoryUrl)
@@ -219,6 +225,7 @@ func fromAppRunnerService(s artypes.Service) Detail {
 			if cc := sc.CodeRepository.CodeConfiguration; cc != nil && cc.CodeConfigurationValues != nil {
 				v := cc.CodeConfigurationValues
 				d.Settings = appRunnerSettings(v.RuntimeEnvironmentVariables, v.RuntimeEnvironmentSecrets)
+				d.Service.Link(d.Settings, slices.Collect(maps.Values(v.RuntimeEnvironmentVariables)))
 			}
 		}
 	}

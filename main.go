@@ -69,13 +69,20 @@ func run() error {
 	// the ECS and App Runner list calls for Home (with the describe calls
 	// that give each image), the describe calls for the Service screen,
 	// ecs:ListTasks and ecs:DescribeTasks for the Tasks screen,
-	// elasticloadbalancing:DescribeTargetHealth for Deploy watch, and, only
+	// elasticloadbalancing:DescribeTargetHealth for Deploy watch,
+	// cloudformation:DescribeStackResources and DescribeStacks for a
+	// service's stack, the : lists (cloudformation:DescribeStacks,
+	// rds:DescribeDBClusters and DescribeDBInstances,
+	// secretsmanager:ListSecrets and ssm:DescribeParameters; names only, and
+	// ListSecrets is billed at about $0.05 per 10,000 calls), and, only
 	// when the user presses v on the Settings diff and says yes, reading the
 	// secrets on it
 	// (secretsmanager:GetSecretValue and ssm:GetParameter). Only
 	// fingerprints of those are kept.
 	app = withCache(app, awsid.Lookup, inventory.List, inventory.Describe).WithLogs(logs.Read).
-		WithTasks(inventory.Tasks).WithRollout(inventory.ReadRollout).WithSecrets(secrets.Read)
+		WithTasks(inventory.Tasks).WithRollout(inventory.ReadRollout).WithSecrets(secrets.Read).
+		WithStacks(inventory.Stacks, inventory.StackOf).WithDatabases(inventory.Databases).
+		WithSecretNames(inventory.SecretNames)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }
@@ -94,7 +101,8 @@ func runDemo(profileFlag string) error {
 		app = ui.NewAppWithProfile(profiles, profile)
 	}
 	app = withCache(app, demo.Lookup, demo.List, demo.Detail).WithLogs(demo.Logs).WithDemo().
-		WithTasks(demo.Tasks).WithRollout(demo.Rollout).WithSecrets(demo.Secret)
+		WithTasks(demo.Tasks).WithRollout(demo.Rollout).WithSecrets(demo.Secret).
+		WithStacks(demo.Stacks, demo.StackOf).WithDatabases(demo.Databases).WithSecretNames(demo.SecretNames)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }

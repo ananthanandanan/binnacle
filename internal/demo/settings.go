@@ -47,7 +47,7 @@ func demoSettings(profile, account string, s inventory.Service) (list []settings
 	}
 	plain("LOG_LEVEL", logLevel)
 	plain("PORT", "8080")
-	plain("DATABASE_URL", "postgres://app:"+env+"-made-up-pass@"+product+"-db."+env+".internal:5432/"+product)
+	plain("DATABASE_URL", "postgres://app:"+env+"-made-up-pass@"+dbHost(product, env)+":5432/"+product)
 	plain("SENTRY_DSN", "https://"+env+"key@sentry.example.com/"+product)
 	secret("DB_PASSWORD", account, ownSecret)
 
@@ -97,4 +97,24 @@ func demoSettings(profile, account string, s inventory.Service) (list []settings
 // name.
 func suffixFor(env string) string {
 	return map[string]string{"dev": "Dv1a2B", "staging": "St3c4D", "prod": "Pr5e6F"}[env]
+}
+
+// dbHost is the made-up RDS address of a product's database. Ledger runs on
+// an Aurora cluster; the others on single instances.
+func dbHost(product, env string) string {
+	if product == "ledger" {
+		return "ledger-db-" + env + ".cluster-cx1a2b3c4d5e.eu-west-1.rds.amazonaws.com"
+	}
+	return product + "-db-" + env + ".cx1a2b3c4d5e.eu-west-1.rds.amazonaws.com"
+}
+
+// link sets what s's settings point at, like inventory does.
+func link(s *inventory.Service, list []settings.Setting) {
+	var values []string
+	for _, st := range list {
+		if st.Kind == settings.Plain {
+			values = append(values, st.Value)
+		}
+	}
+	s.Link(list, values)
 }

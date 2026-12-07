@@ -76,6 +76,8 @@ func List(ctx context.Context, profile string) (inventory.Snapshot, error) {
 			s.Cluster = profile
 		}
 		s.Image = image(accounts[profile], s)
+		list, _ := demoSettings(profile, accounts[profile], s)
+		link(&s, list)
 		snap.Services = append(snap.Services, s)
 	}
 	inventory.Sort(snap.Services)

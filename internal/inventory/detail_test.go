@@ -119,6 +119,7 @@ func TestFromTaskDefinition(t *testing.T) {
 		},
 		EnvFiles: 1,
 	}
+	want.Service.Secrets = []settings.Ref{settings.ParseRef(secretARN)}
 	checkSettings(t, d.Settings, "app")
 	d.Settings = nil
 	if !reflect.DeepEqual(d, want) {
