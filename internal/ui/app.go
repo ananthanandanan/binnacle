@@ -13,6 +13,7 @@ import (
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 	"github.com/ananthanandanan/binnacle/internal/cache"
+	"github.com/ananthanandanan/binnacle/internal/changes"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/secrets"
 )
@@ -31,6 +32,7 @@ const (
 	screenTasks     // the tasks of one ECS service
 	screenWatch     // Deploy watch: one ECS service's rollout
 	screenResources // stacks, databases, or secret names
+	screenChanges   // Who changed what
 )
 
 var (
@@ -94,6 +96,9 @@ type App struct {
 	watch  watchView     // Deploy watch
 	res    resourcesView // the stacks, databases, or secret names list
 	rf     resourceFuncs // how those lists are read
+	chg    changesView   // Who changed what
+	// readChanges reads CloudTrail's write actions.
+	readChanges changes.ReadFunc
 	// readSecret reads a secret for the Wiring check (v on the diff).
 	readSecret secrets.ReadFunc
 	help       bool        // showing the keys for the current screen
@@ -291,6 +296,12 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case changesMsg:
+		if a.screen == screenChanges && msg.gen == a.chg.gen {
+			a = a.loadedChanges(msg)
+		}
+		return a, nil
+
 	case stackMsg:
 		if a.screen == screenService && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
 			a.svc.stack, a.svc.stackFound, a.svc.stackErr, a.svc.stackLoading = msg.stack, msg.found, msg.err, false
@@ -356,6 +367,8 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a.updateWatch(msg)
 		case screenResources:
 			return a.updateResources(msg)
+		case screenChanges:
+			return a.updateChanges(msg)
 		}
 	}
 
@@ -423,6 +436,8 @@ func (a App) content() string {
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.watchBody())
 	case screenResources:
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.resourcesBody())
+	case screenChanges:
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.changesBody())
 	default:
 		return a.topBar() + "\n" + a.picker.View()
 	}

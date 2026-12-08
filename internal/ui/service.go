@@ -220,6 +220,8 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			break
 		}
 		return a.openWatch()
+	case "h":
+		return a.openChanges(v.target.Name)
 	case "c":
 		cmds := a.commands()
 		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
@@ -272,10 +274,11 @@ func (a App) serviceBody() string {
 	}
 	// The longest keys line that fits; ? help lists them all.
 	for _, k := range []string{
-		"w watch deploy · v check keys · e every env · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
-		"w watch · v keys · e envs · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
-		"w watch · v keys · e envs · t tasks · l logs · d diff · c copy · esc back · ? help · q quit",
-		"w watch · v keys · e envs · t tasks · l logs · d diff · esc back · ? help",
+		"w watch deploy · v check keys · e every env · h changes · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
+		"w watch · v keys · e envs · h changes · t tasks · l logs · d diff · c copy · r refresh · esc back · ? help · q quit",
+		"w watch · v keys · e envs · h changes · t tasks · l logs · d diff · c copy · esc back · ? help · q quit",
+		"w watch · v keys · e envs · h changes · t tasks · l logs · d diff · esc back · ? help",
+		"w watch · v keys · e envs · h changes · t tasks · l logs · d diff · ? help",
 		"w watch · v keys · e envs · t tasks · l logs · d diff · ? help",
 	} {
 		keys = scroll + k

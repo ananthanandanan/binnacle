@@ -32,6 +32,7 @@ func (a App) paletteItems() []palette.Item {
 		{Kind: palette.Stacks, Hint: "CloudFormation stacks and their status"},
 		{Kind: palette.Databases, Hint: "RDS databases and who uses them"},
 		{Kind: palette.Secrets, Hint: "secret names and who uses them; never values"},
+		{Kind: palette.Changes, Hint: "who changed what: CloudTrail's write actions"},
 	}
 	for i, s := range a.home.snap.Services {
 		hint := string(s.Kind)
@@ -132,6 +133,8 @@ func (a App) runPalette(it palette.Item) (tea.Model, tea.Cmd) {
 		return a.openResources(resDatabases)
 	case palette.Secrets:
 		return a.openResources(resSecrets)
+	case palette.Changes:
+		return a.openChanges("")
 	}
 	return a, nil
 }

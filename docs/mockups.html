@@ -279,16 +279,17 @@ S.wiring = {
 
 S.changes = {
  name:"Who changed what", title:"binnacle: recent changes",
- case:"<b>Use case:</b> \"Did anything change in AWS, and who did it?\" CloudTrail's write actions, newest first, grouped by person or key, with production in red. One screen instead of a CloudTrail query.",
- html: bar(both,"changes · last 7 days · writes only") + `<div class="body"><div class="pane focus"><span class="t">Changes · filter: <span class="w">not cloudformation</span></span>
+ case:"<b>Use case:</b> \"Did anything change in AWS, and who did it?\" CloudTrail's write actions, newest first, with production in red and a mark on secrets that more than one service uses. <code>:changes</code> shows them all; <code>h</code> on the Service screen shows one service's. One screen instead of a CloudTrail query.",
+ html: bar(both,"changes · writes only · 50 a page") + `<div class="body"><div class="pane focus"><span class="t">Who changed what · <span class="r">production</span></span>
  <table class="tt">
- <tr><th>when</th><th>who</th><th>env</th><th>action</th><th>target</th></tr>
- <tr><td class="d">today 14:18</td><td>github-deploy</td><td class="b">stg</td><td>UpdateStack</td><td>ledger-staging-service</td></tr>
- <tr><td class="d">today 09:02</td><td>you</td><td class="b">stg</td><td>PutSecretValue</td><td>storefront/staging/runtime</td></tr>
- <tr class="sel"><td class="d">2d ago 17:56</td><td>ops-shared <span class="a">(shared key)</span></td><td class="r">prod</td><td>AuthorizeSecurityGroupIngress</td><td>db port 5432 ← 1 address</td></tr>
- <tr><td class="d">3d ago 12:48</td><td>you</td><td class="b">stg</td><td>ModifyLoadBalancerAttributes</td><td>idle timeout 300</td></tr>
+ <tr><th>when</th><th>who</th><th>action</th><th>resource</th></tr>
+ <tr class="sel"><td class="d">4m</td><td>maya.chen</td><td class="r">UpdateService</td><td>ledger-api</td></tr>
+ <tr><td class="d">25m</td><td>ci-deploy</td><td class="r">UpdateService</td><td>storefront-api</td></tr>
+ <tr><td class="d">26m</td><td>AWS (ecs)</td><td class="r">RegisterTargets</td><td>storefront-api-prod</td></tr>
+ <tr><td class="d">3h</td><td>sam.okafor</td><td class="r">PutSecretValue</td><td>storefront/prod <span class="a">⚑ 2 services</span></td></tr>
+ <tr><td class="d">26h</td><td>priya.n</td><td class="r">✘ UpdateService</td><td>helpdesk-api</td></tr>
  </table>
- <div class="note">Shared keys can't tell people apart. The tool marks them so you know to ask.</div></div></div>` + keys([["/","filter"],["enter","full event"],["p","prod only"],["u","by who"],["esc","back"]])
+ <div class="note">New events take 5 to 15 minutes to show · this region and global (IAM) events only · the last 90 days. enter shows the full event with the request's field names only: a request can hold settings and secrets, so no value is shown.</div></div></div>` + keys([["/","filter"],["enter","full event"],["n","next page"],["c","copy command"],["esc","back"]])
 };
 
 S.risks = {
@@ -352,7 +353,7 @@ const N = {
  palette: {built:true, q:"Take me there.", keys:[]},
  deploy:  {built:true, q:"Did my push land?", keys:[["w","on Service opens it"],["l","opens Logs"],["t","tasks"]]},
  wiring:  {built:true, q:"Are the apps linked right?", keys:[["m","link two settings"]]},
- changes: {q:"Who changed what?", keys:[["enter","full event"]]},
+ changes: {built:true, q:"Who changed what?", keys:[["h","on Service: its changes"],["enter","full event"]]},
  risks:   {q:"What to fix, what it costs?", keys:[["enter","how to fix"]]},
 };
 // [from, to, label, from side, to side]

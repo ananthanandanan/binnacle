@@ -29,6 +29,19 @@ func AppName(name string) (app, env string) {
 	return strings.Join(a, "-"), strings.Join(e, "-")
 }
 
+// IsProduction reports whether a name, like a profile name, says
+// production: it has the word prod, production, or prd ("acme-prod" does,
+// "acme-preprod" does not).
+func IsProduction(name string) bool {
+	_, env := AppName(name)
+	for _, e := range strings.Split(env, "-") {
+		if envRank[e] == envRank["prod"] {
+			return true
+		}
+	}
+	return false
+}
+
 // SameApp reports whether two service names are the same app: the same
 // name, or the same name once environment words are left out.
 func SameApp(a, b string) bool {

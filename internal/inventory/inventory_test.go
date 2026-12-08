@@ -136,3 +136,14 @@ func TestProblem(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestIsProduction(t *testing.T) {
+	for name, want := range map[string]bool{
+		"acme-prod": true, "acme-production": true, "prd-eu": true,
+		"acme-preprod": false, "acme-staging": false, "acme-dev": false, "product-team": false,
+	} {
+		if got := IsProduction(name); got != want {
+			t.Errorf("IsProduction(%q) = %v, want %v", name, got, want)
+		}
+	}
+}

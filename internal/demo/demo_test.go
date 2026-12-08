@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ananthanandanan/binnacle/internal/awsid"
+	"github.com/ananthanandanan/binnacle/internal/changes"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/logs"
 	"github.com/ananthanandanan/binnacle/internal/settings"
@@ -217,5 +218,30 @@ func TestResourcesAnswerAndLink(t *testing.T) {
 				t.Errorf("%s/%s should be in a stack", p, s.Name)
 			}
 		}
+	}
+}
+
+func TestChangesPagesAndFilter(t *testing.T) {
+	ctx := context.Background()
+	first, err := Changes(ctx, "acme-dev", changes.Query{})
+	if err != nil || len(first.Events) != changesPage || first.Next == "" {
+		t.Fatalf("first page: %d events, next %q, %v", len(first.Events), first.Next, err)
+	}
+	rest, err := Changes(ctx, "acme-dev", changes.Query{Next: first.Next})
+	if err != nil || len(rest.Events) != len(demoChanges)-changesPage || rest.Next != "" {
+		t.Fatalf("last page: %d events, next %q, %v", len(rest.Events), rest.Next, err)
+	}
+	all := append(first.Events, rest.Events...)
+	for i := 1; i < len(all); i++ {
+		if all[i].At.After(all[i-1].At) {
+			t.Errorf("events should be newest first: %s after %s", all[i].Action, all[i-1].Action)
+		}
+	}
+	one, _ := Changes(ctx, "acme-dev", changes.Query{Resource: "storefront-api"})
+	if len(one.Events) != 1 || !one.Events[0].About("storefront-api") {
+		t.Errorf("the resource filter should leave storefront-api's change: %+v", one.Events)
+	}
+	if _, err := Changes(ctx, "nope", changes.Query{}); err == nil {
+		t.Error("an unknown profile should be an error")
 	}
 }

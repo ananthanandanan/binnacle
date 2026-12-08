@@ -13,6 +13,7 @@ import (
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 	"github.com/ananthanandanan/binnacle/internal/cache"
+	"github.com/ananthanandanan/binnacle/internal/changes"
 	"github.com/ananthanandanan/binnacle/internal/demo"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/logs"
@@ -74,7 +75,9 @@ func run() error {
 	// service's stack, the : lists (cloudformation:DescribeStacks,
 	// rds:DescribeDBClusters and DescribeDBInstances,
 	// secretsmanager:ListSecrets and ssm:DescribeParameters; names only, and
-	// ListSecrets is billed at about $0.05 per 10,000 calls), and, only
+	// ListSecrets is billed at about $0.05 per 10,000 calls),
+	// cloudtrail:LookupEvents for Who changed what (free; one page at a
+	// time), and, only
 	// when the user presses v on the Settings diff and says yes, reading the
 	// secrets on it
 	// (secretsmanager:GetSecretValue and ssm:GetParameter). Only
@@ -82,7 +85,7 @@ func run() error {
 	app = withCache(app, awsid.Lookup, inventory.List, inventory.Describe).WithLogs(logs.Read).
 		WithTasks(inventory.Tasks).WithRollout(inventory.ReadRollout).WithSecrets(secrets.Read).
 		WithStacks(inventory.Stacks, inventory.StackOf).WithDatabases(inventory.Databases).
-		WithSecretNames(inventory.SecretNames)
+		WithSecretNames(inventory.SecretNames).WithChanges(changes.Read)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }
@@ -102,7 +105,8 @@ func runDemo(profileFlag string) error {
 	}
 	app = withCache(app, demo.Lookup, demo.List, demo.Detail).WithLogs(demo.Logs).WithDemo().
 		WithTasks(demo.Tasks).WithRollout(demo.Rollout).WithSecrets(demo.Secret).
-		WithStacks(demo.Stacks, demo.StackOf).WithDatabases(demo.Databases).WithSecretNames(demo.SecretNames)
+		WithStacks(demo.Stacks, demo.StackOf).WithDatabases(demo.Databases).WithSecretNames(demo.SecretNames).
+		WithChanges(demo.Changes)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }

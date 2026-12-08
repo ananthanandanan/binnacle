@@ -33,6 +33,7 @@ var helpFor = map[screen][]helpKey{
 		{"e", "see this app in every environment, one column each"},
 		{"w", "watch its deploy: new tasks, health checks, old ones stopping (ECS)"},
 		{"t", "see its tasks: running, starting, and why recent ones stopped (ECS)"},
+		{"h", "who changed this service: its CloudTrail write actions"},
 		{"l", "read this service's logs"},
 		{"d", "compare its settings with another service"},
 		{"c", "copy the commands under \"Command behind this\""},
@@ -93,6 +94,18 @@ var helpFor = map[screen][]helpKey{
 		{"?", "show or hide this help"},
 		{"q", "quit"},
 	},
+	screenChanges: {
+		{"↑ ↓  k j", "move; ↓ on the last row reads the next page"},
+		{"g  G", "first, last row read"},
+		{"n", "read the next page"},
+		{"/", "filter: show only changes with this text (in the pages read)"},
+		{"enter", "see the change in full (request field names only, no values)"},
+		{"c", "copy the AWS CLI command that reads this list"},
+		{"r", "read the newest changes again from AWS"},
+		{"esc", "clear the filter, or go back"},
+		{"?", "show or hide this help"},
+		{"q", "quit"},
+	},
 	screenWatch: {
 		{"↑ ↓  k j", "scroll"},
 		{"l", "read this service's logs"},
@@ -123,10 +136,11 @@ var helpFor = map[screen][]helpKey{
 // helpNotes are a few words under the keys, about how the screen works.
 var helpNotes = map[screen]string{
 	screenHome:      fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again.", int(cache.TTL.Seconds())),
-	screenService:   fmt.Sprintf("Answers from AWS are kept for %ds, so going back and forth is quick. r always asks AWS again. v reads secrets only after you say y, and keeps only key names and fingerprints.", int(cache.TTL.Seconds())),
+	screenService:   fmt.Sprintf("Answers are kept for %ds; r asks AWS again. v reads secrets only after you say y, and keeps only key names and fingerprints.", int(cache.TTL.Seconds())),
 	screenLogs:      "Log lines stay in memory and on screen only. They are never written to a file.",
 	screenAcross:    "One column per service of this app, in every profile: the same name, or the same name without words like dev, staging, or prod. Equal values share a letter (A, B, …); a letter that differs from most is colored. Secrets show as \"secret\" until v reads them, after you say y.",
 	screenResources: "Open with : then stacks, databases, or secrets. Secret names only: no value is read. \"Used by\" looks at the services on Home: their secret settings, and database addresses in their plain settings. Listing secrets calls secretsmanager:ListSecrets, which AWS bills at about $0.05 per 10,000 calls; the other calls are free.",
+	screenChanges:   "Write actions from CloudTrail's event history (cloudtrail:LookupEvents, free), newest first, 50 a page. " + changesNote + ". In production the actions are red. ⚑ marks a secret that more than one service on Home uses. A request can hold settings and secrets, so only its field names show; the copied command prints the whole event.",
 	screenWatch:     fmt.Sprintf("Reads the deploy again every %ds until it finishes or fails. Every call it makes is free. Health checks come from the load balancer (elasticloadbalancing:DescribeTargetHealth); without one, ECS checks the containers only.", int(watchEvery.Seconds())),
 	screenTasks:     "Running tasks come first, then tasks that stopped in about the last hour (ECS forgets them after that), newest first. A stopped task shows why it stopped and each container's exit code.",
 	screenPick:      "Compare with a service in any profile, for example staging with production.",
@@ -147,6 +161,8 @@ func (a App) canHelp() bool {
 		return !a.diff.filtering
 	case screenResources:
 		return !a.res.filtering
+	case screenChanges:
+		return !a.chg.filtering
 	case screenDiff, screenAcross, screenTasks, screenWatch:
 		return true
 	}
@@ -175,7 +191,7 @@ func (a App) helpBody() string {
 	}
 
 	name := map[screen]string{screenHome: "Home", screenService: "the Service screen", screenLogs: "the Logs screen",
-		screenPick: "the pick screen", screenDiff: "the Settings diff", screenAcross: "the every-environment view", screenTasks: "the Tasks screen", screenWatch: "Deploy watch", screenResources: "the " + a.res.kind.title() + " list"}[a.screen]
+		screenPick: "the pick screen", screenDiff: "the Settings diff", screenAcross: "the every-environment view", screenTasks: "the Tasks screen", screenWatch: "Deploy watch", screenResources: "the " + a.res.kind.title() + " list", screenChanges: "Who changed what"}[a.screen]
 	lines := []string{boldStyle.Render("Keys on " + name), ""}
 	for _, k := range keys {
 		pad := strings.Repeat(" ", keyWidth-ansi.StringWidth(k.key))

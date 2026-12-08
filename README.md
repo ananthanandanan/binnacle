@@ -7,8 +7,8 @@ for AWS: pick a profile, see your services, and check their status, logs, and se
 long AWS CLI commands or walls of JSON.
 
 > **Status:** early but usable. Home, Service, Logs, the Settings diff, the Wiring check, and Deploy
-> watch (ECS), and the stacks, databases, and secret names lists work. CloudTrail changes, and risks
-> and cost are still to come.
+> watch (ECS), the stacks, databases, and secret names lists, and Who changed what (CloudTrail) work.
+> Risks and cost are still to come.
 
 ## What it will do
 
@@ -27,6 +27,13 @@ long AWS CLI commands or walls of JSON.
   services use each). The Service screen shows the stack that made the service and the database
   its settings point at. Listing secrets calls `secretsmanager:ListSecrets`, which AWS bills at about
   $0.05 per 10,000 calls; every other call here is free.
+- See who changed what (`:changes`, or `h` on a service for its own): CloudTrail's write actions,
+  newest first, with who did it (the SSO login name, an IAM user, root, or AWS itself), the action,
+  and the resource. Production shows in red, and a secret that more than one service uses is
+  marked. `enter` shows the full event, with the request's field names only: a request can hold
+  settings and secrets, so no value is shown. It calls `cloudtrail:LookupEvents`, which is free,
+  one page of 50 at a time. New events take 5 to 15 minutes to show, and CloudTrail keeps the
+  last 90 days of this region plus global (IAM) events.
 - In the logs, `t` jumps to the same time in the same app's other environments.
 - Compare the settings of two services side by side. Secret values are never shown, only short
   fingerprints, so you can tell "same" from "different".
