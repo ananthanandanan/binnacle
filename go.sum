@@ -30,6 +30,10 @@ github.com/aws/aws-sdk-go-v2/service/cloudtrail v1.65.16 h1:dnbWYP1Y6E/EmkWryihT
 github.com/aws/aws-sdk-go-v2/service/cloudtrail v1.65.16/go.mod h1:TmXtZxs+XYr1ZxcqmtsIsHmrvuybp6xnCFS6RNvWEeA=
 github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.92.5 h1:qkMh4i7JbfPDsJi81Jq9RkhSUIQ1r4WTi9ekp4hGKL8=
 github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.92.5/go.mod h1:8aHzHS5El4/VWE+nUHqPWj5MRUigXyHIBKX6W/rRA8Q=
+github.com/aws/aws-sdk-go-v2/service/costexplorer v1.76.1 h1:NXIPhanCHbg3W9ldaQTuo/g44QVbp/Y00SYRd0SL2hc=
+github.com/aws/aws-sdk-go-v2/service/costexplorer v1.76.1/go.mod h1:gIt53I1qDvJlI34H3975xOUibVAr4IEcAxzz5oAWyqg=
+github.com/aws/aws-sdk-go-v2/service/ecr v1.70.2 h1:I9qAmn4sGZ2MnWsPPETjJO9vSlHo+ee1j/z9gVXz5zU=
+github.com/aws/aws-sdk-go-v2/service/ecr v1.70.2/go.mod h1:9bAXbM222Usx1Dtjbx2Zht4UB9SwH11vPt1sK5ZJ14w=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.106.3 h1:R59Acpk4hghRLi6eOx1IYiNYBM+JcwFZ6zFG+x2HqbE=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.106.3/go.mod h1:KITKukkDG+rBj9Y+c4YXkvwUBiNM6wjYBJzCXNm+1Og=
 github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2 v1.65.3 h1:n/JOxF53cGWesGMmvgpDprGA2sW6oDx2cFHa6kikZfw=

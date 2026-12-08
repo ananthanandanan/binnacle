@@ -1,6 +1,6 @@
 // Package palette finds the commands that match what the user typed after
 // pressing : (go to Home, open a service, list stacks, databases, or
-// secret names, see who changed what, switch profile or region, quit).
+// secret names, see who changed what, risks, or cost, switch profile or region, quit).
 // It only ranks text. The ui package runs the command that is picked.
 package palette
 
@@ -23,6 +23,8 @@ const (
 	Databases             // list the RDS databases
 	Secrets               // list the secret names
 	Changes               // who changed what: CloudTrail's write actions
+	Risks                 // what to fix
+	Cost                  // what the account costs
 )
 
 // Item is one command. Name is what it acts on (a service, a profile, a
@@ -37,7 +39,7 @@ type Item struct {
 // Text is the item as the user sees it and types it, like
 // "profile acme-dev" or "home".
 func (i Item) Text() string {
-	word := [...]string{"home", "service", "profile", "region", "quit", "stacks", "databases", "secrets", "changes"}[i.Kind]
+	word := [...]string{"home", "service", "profile", "region", "quit", "stacks", "databases", "secrets", "changes", "risks", "cost"}[i.Kind]
 	if i.Name == "" {
 		return word
 	}

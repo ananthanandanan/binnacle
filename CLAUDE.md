@@ -6,8 +6,10 @@ mockups are in [`docs/mockups.html`](docs/mockups.html).
 
 Status: phases 1 and 2 are built (picker, Home, Service, Logs, Settings diff, Wiring check, and
 the `:` palette with profile and region switching). Phase 3 is mostly built: Deploy watch (`w`,
-ECS), and the `:stacks`, `:databases`, and `:secrets` lists. Phase 4 has begun: Who changed what
-(`:changes`, and `h` on the Service screen). Next: risks and cost (see design.md).
+ECS), and the `:stacks`, `:databases`, and `:secrets` lists. Phase 4 is built: Who changed what
+(`:changes`, and `h` on the Service screen), and Risks and cost (`:risks`, `:cost`; cost is a paid
+call, read only after a yes). Next: the rest of phase 3 (map view, Amplify), or phase 5 (see
+design.md).
 
 ## Rules
 

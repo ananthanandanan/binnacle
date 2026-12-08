@@ -14,7 +14,9 @@ import (
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 	"github.com/ananthanandanan/binnacle/internal/cache"
 	"github.com/ananthanandanan/binnacle/internal/changes"
+	"github.com/ananthanandanan/binnacle/internal/cost"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
+	"github.com/ananthanandanan/binnacle/internal/risks"
 	"github.com/ananthanandanan/binnacle/internal/secrets"
 )
 
@@ -33,6 +35,7 @@ const (
 	screenWatch     // Deploy watch: one ECS service's rollout
 	screenResources // stacks, databases, or secret names
 	screenChanges   // Who changed what
+	screenRisks     // Risks and cost
 )
 
 var (
@@ -99,6 +102,10 @@ type App struct {
 	chg    changesView   // Who changed what
 	// readChanges reads CloudTrail's write actions.
 	readChanges changes.ReadFunc
+	rk          risksView            // Risks and cost
+	readScans   risks.ScansFunc      // reads image scan results
+	readCost    cost.ReadFunc        // reads cost: billed, so only after a yes
+	costs       map[string]costState // cost read for each profile, kept until quit
 	// readSecret reads a secret for the Wiring check (v on the diff).
 	readSecret secrets.ReadFunc
 	help       bool        // showing the keys for the current screen
@@ -296,6 +303,16 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case risksMsg:
+		if a.screen == screenRisks && msg.gen == a.rk.gen {
+			a = a.loadedRisks(msg)
+		}
+		return a, nil
+
+	case costMsg:
+		// Kept whatever screen shows: it was paid for.
+		return a.loadedCost(msg), nil
+
 	case changesMsg:
 		if a.screen == screenChanges && msg.gen == a.chg.gen {
 			a = a.loadedChanges(msg)
@@ -369,6 +386,8 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a.updateResources(msg)
 		case screenChanges:
 			return a.updateChanges(msg)
+		case screenRisks:
+			return a.updateRisks(msg)
 		}
 	}
 
@@ -438,6 +457,8 @@ func (a App) content() string {
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.resourcesBody())
 	case screenChanges:
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.changesBody())
+	case screenRisks:
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.risksBody())
 	default:
 		return a.topBar() + "\n" + a.picker.View()
 	}

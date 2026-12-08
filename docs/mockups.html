@@ -294,24 +294,22 @@ S.changes = {
 
 S.risks = {
  name:"Risks & cost", title:"binnacle: risks and cost",
- case:"<b>Use case:</b> \"What should we fix, and what are we paying for?\" Security gaps, image scan results, unused resources, and this month's spend by product and environment.",
+ case:"<b>Use case:</b> \"What should we fix, and what are we paying for?\" Open or unencrypted databases, failed stacks, secrets read from another account, and image scan results, each with how to fix it. Cost by AWS service, this month and last, read only when asked: Cost Explorer bills $0.01 a call.",
  html: bar(both,"risks · cost") + `<div class="body" style="grid-template-columns:1.2fr 1fr">
- <div class="pane focus"><span class="t">Risks</span>
- <div class="row"><span class="r">HIGH</span>  2 prod databases accept 5432 from 0.0.0.0/0</div>
- <div class="row"><span class="r">HIGH</span>  live admin key inside a deploy file (ledger)</div>
- <div class="row"><span class="a">MED </span>  staging uses production's maps key</div>
- <div class="row"><span class="a">MED </span>  image scan: 11 critical, 116 high (Debian base)</div>
- <div class="row"><span class="a">MED </span>  staging websites have no password</div>
- <div class="row"><span class="d">LOW </span>  6 unused: App Runner, load balancer, EC2 …</div></div>
- <div class="pane"><span class="t">Cost · this month so far · $142</span>
- <div class="row">Storefront  prod <span class="meter"><s style="width:52%"></s></span> $38</div>
- <div class="row">           stg  <span class="meter"><s style="width:30%;background:var(--stg)"></s></span> $22</div>
- <div class="row">Helpdesk   prod <span class="meter"><s style="width:44%"></s></span> $32</div>
- <div class="row">           stg  <span class="meter"><s style="width:25%;background:var(--stg)"></s></span> $18</div>
- <div class="row">Ledger   prod <span class="meter"><s style="width:28%"></s></span> $20</div>
- <div class="row">shared     stg  <span class="meter"><s style="width:17%;background:var(--stg)"></s></span> $12</div>
- <div class="row d">month forecast $195 · budget $250</div></div>
- </div>` + keys([["enter","details + how to fix"],["c","cost by service"],["x","export"],["esc","back"]])
+ <div class="pane focus"><span class="t">Risks · 5</span>
+ <div class="row"><span class="r">HIGH</span>  image storefront-api: 2 critical, 11 high</div>
+ <div class="row"><span class="a">MED </span>  database helpdesk-db-staging: not encrypted at rest</div>
+ <div class="row"><span class="a">MED </span>  image ledger-api: 4 high</div>
+ <div class="row"><span class="a">MED </span>  service storefront-api: secret from another account</div>
+ <div class="row"><span class="a">MED </span>  service storefront-web: secret from another account</div>
+ <div class="row d">Fix: rebuild the image on a newer base image, then deploy it.</div></div>
+ <div class="pane"><span class="t">Cost · this month so far · $57.45</span>
+ <div class="row">Amazon RDS <span class="meter"><s style="width:42%"></s></span> $24.10</div>
+ <div class="row">Amazon ECS <span class="meter"><s style="width:25%"></s></span> $14.30</div>
+ <div class="row">App Runner <span class="meter"><s style="width:19%"></s></span> $11.05</div>
+ <div class="row">Load balancing <span class="meter"><s style="width:7%"></s></span> $4.20</div>
+ <div class="row d">last month $193.00 · read once after a yes ($0.01) · kept until you quit</div></div>
+ </div>` + keys([["tab","risks / cost"],["enter","open service"],["$","read cost (asks)"],["c","copy commands"],["esc","back"]])
 };
 
 S.palette = {
@@ -354,7 +352,7 @@ const N = {
  deploy:  {built:true, q:"Did my push land?", keys:[["w","on Service opens it"],["l","opens Logs"],["t","tasks"]]},
  wiring:  {built:true, q:"Are the apps linked right?", keys:[["m","link two settings"]]},
  changes: {built:true, q:"Who changed what?", keys:[["h","on Service: its changes"],["enter","full event"]]},
- risks:   {q:"What to fix, what it costs?", keys:[["enter","how to fix"]]},
+ risks:   {built:true, q:"What to fix, what it costs?", keys:[["enter","open service"],["$","cost, asks first"]]},
 };
 // [from, to, label, from side, to side]
 const edges = [

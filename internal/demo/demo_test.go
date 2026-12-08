@@ -245,3 +245,32 @@ func TestChangesPagesAndFilter(t *testing.T) {
 		t.Error("an unknown profile should be an error")
 	}
 }
+
+func TestScansAndCost(t *testing.T) {
+	ctx := context.Background()
+	snap, _ := List(ctx, "acme-prod")
+	var images []string
+	for _, s := range snap.Services {
+		if s.Image != "" {
+			images = append(images, s.Image)
+		}
+	}
+	scans, err := Scans(ctx, "acme-prod", images)
+	if err != nil || len(scans) == 0 {
+		t.Fatalf("Scans: %v, %d", err, len(scans))
+	}
+	critical := 0
+	for _, s := range scans {
+		critical += s.Critical
+	}
+	if critical == 0 {
+		t.Error("the demo should show an image with critical findings")
+	}
+	r, err := Cost(ctx, "acme-dev", time.Now())
+	if err != nil || len(r.Lines) == 0 || r.Lines[0].Service != "Amazon Relational Database Service" {
+		t.Errorf("Cost: %v %+v", err, r)
+	}
+	if _, err := Cost(ctx, "nope", time.Now()); err == nil {
+		t.Error("an unknown profile should be an error")
+	}
+}

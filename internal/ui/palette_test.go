@@ -36,7 +36,7 @@ func TestPaletteOpensAndCloses(t *testing.T) {
 	a := demoHome(t, "acme-staging")
 	a, cmd := press(t, a, runes(":"))
 	view := ansi.Strip(a.View().Content)
-	if !a.pal.open || cmd != nil || !strings.Contains(view, "› home") || !strings.Contains(view, "profile acme-prod") {
+	if !a.pal.open || cmd != nil || !strings.Contains(view, "› home") || !strings.Contains(view, "profile acme-dev") {
 		t.Fatalf(": should open the palette:\n%s", view)
 	}
 	checkFits(t, "palette", a.View().Content)

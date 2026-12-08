@@ -33,6 +33,8 @@ func (a App) paletteItems() []palette.Item {
 		{Kind: palette.Databases, Hint: "RDS databases and who uses them"},
 		{Kind: palette.Secrets, Hint: "secret names and who uses them; never values"},
 		{Kind: palette.Changes, Hint: "who changed what: CloudTrail's write actions"},
+		{Kind: palette.Risks, Hint: "what to fix: open databases, failed stacks, scans"},
+		{Kind: palette.Cost, Hint: "cost by AWS service; $0.01 a read, asks first"},
 	}
 	for i, s := range a.home.snap.Services {
 		hint := string(s.Kind)
@@ -135,6 +137,10 @@ func (a App) runPalette(it palette.Item) (tea.Model, tea.Cmd) {
 		return a.openResources(resSecrets)
 	case palette.Changes:
 		return a.openChanges("")
+	case palette.Risks:
+		return a.openRisks(tabRisks)
+	case palette.Cost:
+		return a.openRisks(tabCost)
 	}
 	return a, nil
 }

@@ -7,8 +7,8 @@ for AWS: pick a profile, see your services, and check their status, logs, and se
 long AWS CLI commands or walls of JSON.
 
 > **Status:** early but usable. Home, Service, Logs, the Settings diff, the Wiring check, and Deploy
-> watch (ECS), the stacks, databases, and secret names lists, and Who changed what (CloudTrail) work.
-> Risks and cost are still to come.
+> watch (ECS), the stacks, databases, and secret names lists, Who changed what (CloudTrail), and
+> Risks and cost work.
 
 ## What it will do
 
@@ -34,6 +34,15 @@ long AWS CLI commands or walls of JSON.
   settings and secrets, so no value is shown. It calls `cloudtrail:LookupEvents`, which is free,
   one page of 50 at a time. New events take 5 to 15 minutes to show, and CloudTrail keeps the
   last 90 days of this region plus global (IAM) events.
+- See what to fix (`:risks`): databases open to the internet or not encrypted, a production
+  database in one zone, stopped databases, failed or stuck stacks, a service reading a secret from
+  another account (like staging using production's key), and images whose ECR scan found critical
+  or high vulnerabilities. Each risk says how to fix it, and `enter` opens the service it is about.
+  Every call behind it is free.
+- See what the account costs (`:cost`, or `$` on the risks screen): this month so far and last
+  month, by AWS service. Cost Explorer bills **$0.01 for each call**, so Binnacle reads cost only
+  when you press `$` and say yes, makes one `ce:GetCostAndUsage` call, and keeps the answer until
+  you quit. If your login may not read cost, it says which permission is missing.
 - In the logs, `t` jumps to the same time in the same app's other environments.
 - Compare the settings of two services side by side. Secret values are never shown, only short
   fingerprints, so you can tell "same" from "different".

@@ -106,6 +106,17 @@ var helpFor = map[screen][]helpKey{
 		{"?", "show or hide this help"},
 		{"q", "quit"},
 	},
+	screenRisks: {
+		{"tab", "switch between risks and cost"},
+		{"↑ ↓  k j", "move between risks, or scroll the cost"},
+		{"enter", "open the service a risk is about, or its list"},
+		{"$", "read cost: one ce:GetCostAndUsage call, billed $0.01 (asks first)"},
+		{"c", "copy the AWS CLI commands behind this tab"},
+		{"r", "look for risks again"},
+		{"esc", "back to Home"},
+		{"?", "show or hide this help"},
+		{"q", "quit"},
+	},
 	screenWatch: {
 		{"↑ ↓  k j", "scroll"},
 		{"l", "read this service's logs"},
@@ -141,6 +152,7 @@ var helpNotes = map[screen]string{
 	screenAcross:    "One column per service of this app, in every profile: the same name, or the same name without words like dev, staging, or prod. Equal values share a letter (A, B, …); a letter that differs from most is colored. Secrets show as \"secret\" until v reads them, after you say y.",
 	screenResources: "Open with : then stacks, databases, or secrets. Secret names only: no value is read. \"Used by\" looks at the services on Home: their secret settings, and database addresses in their plain settings. Listing secrets calls secretsmanager:ListSecrets, which AWS bills at about $0.05 per 10,000 calls; the other calls are free.",
 	screenChanges:   "Write actions from CloudTrail's event history (cloudtrail:LookupEvents, free), newest first, 50 a page. " + changesNote + ". In production the actions are red. ⚑ marks a secret that more than one service on Home uses. A request can hold settings and secrets, so only its field names show; the copied command prints the whole event.",
+	screenRisks:     "Risks come from calls that are free: rds:DescribeDBInstances and DescribeDBClusters, cloudformation:DescribeStacks, ecr:DescribeImageScanFindings, and the services on Home. Cost comes from Cost Explorer, which bills $0.01 a call, so it is read only after you press $ and say y, and kept until you quit. It is never written anywhere. The copied aws ce command is billed too.",
 	screenWatch:     fmt.Sprintf("Reads the deploy again every %ds until it finishes or fails. Every call it makes is free. Health checks come from the load balancer (elasticloadbalancing:DescribeTargetHealth); without one, ECS checks the containers only.", int(watchEvery.Seconds())),
 	screenTasks:     "Running tasks come first, then tasks that stopped in about the last hour (ECS forgets them after that), newest first. A stopped task shows why it stopped and each container's exit code.",
 	screenPick:      "Compare with a service in any profile, for example staging with production.",
@@ -163,6 +175,8 @@ func (a App) canHelp() bool {
 		return !a.res.filtering
 	case screenChanges:
 		return !a.chg.filtering
+	case screenRisks:
+		return !a.rk.asking
 	case screenDiff, screenAcross, screenTasks, screenWatch:
 		return true
 	}
@@ -191,7 +205,7 @@ func (a App) helpBody() string {
 	}
 
 	name := map[screen]string{screenHome: "Home", screenService: "the Service screen", screenLogs: "the Logs screen",
-		screenPick: "the pick screen", screenDiff: "the Settings diff", screenAcross: "the every-environment view", screenTasks: "the Tasks screen", screenWatch: "Deploy watch", screenResources: "the " + a.res.kind.title() + " list", screenChanges: "Who changed what"}[a.screen]
+		screenPick: "the pick screen", screenDiff: "the Settings diff", screenAcross: "the every-environment view", screenTasks: "the Tasks screen", screenWatch: "Deploy watch", screenResources: "the " + a.res.kind.title() + " list", screenChanges: "Who changed what", screenRisks: "Risks and cost"}[a.screen]
 	lines := []string{boldStyle.Render("Keys on " + name), ""}
 	for _, k := range keys {
 		pad := strings.Repeat(" ", keyWidth-ansi.StringWidth(k.key))
