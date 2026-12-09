@@ -25,6 +25,10 @@ long AWS CLI commands or walls of JSON.
   [`docs/config.md`](docs/config.md).
 - Show ECS and App Runner services with their status, last deploy, image tag (often the commit),
   logs, and settings.
+- Show a service's product next to it: its other services and databases, by environment
+  (`storefront · STAGING [api] web db · PRODUCTION api web db`). On a screen 100 columns or wider
+  it is a column on the left. `[` and `]` go to the product's previous and next service. It
+  makes no extra AWS calls.
 - Show an ECS service's tasks (`t` on a service): which are running or starting, and why recent
   ones stopped, with each container's exit code. `l` reads one task's logs.
 - Watch an ECS deploy (`w` on a service): the new version and its image, new tasks starting, the

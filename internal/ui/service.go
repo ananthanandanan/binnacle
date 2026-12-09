@@ -229,6 +229,10 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			v.note = "Copied the command. Some terminals block this; then select it instead."
 		}
 		return a, tea.SetClipboard(strings.Join(cmds, "\n"))
+	case "[":
+		return a.stepProduct(-1)
+	case "]":
+		return a.stepProduct(+1)
 	case "up", "k":
 		v.offset = max(0, v.offset-1)
 	case "down", "j":
@@ -253,6 +257,14 @@ func (a App) serviceBody() string {
 	}
 
 	width := max(a.width, 20) - 4 // 4 is the body padding
+	// The product's other parts: a column on a wide screen, else a line.
+	side, strip := a.sideColumn(), ""
+	if side != nil && a.width < sideWide {
+		side, strip = nil, a.sideStrip(width)
+	}
+	if side != nil {
+		width -= sideWidth + 3 // the column and " │ "
+	}
 	lines := a.serviceLines(width)
 
 	var below []string
@@ -267,6 +279,9 @@ func (a App) serviceBody() string {
 		below = append(below, "", v.note)
 	}
 	room := a.height - 1 - 2 - 1 - 1 - len(below) // top bar, padding, blank line, keys
+	if strip != "" {
+		room -= 2 // the strip and a blank line
+	}
 	scroll := ""
 	if len(lines) > room {
 		scroll = "↑↓ scroll · "
@@ -294,6 +309,9 @@ func (a App) serviceBody() string {
 	end := min(len(lines), offset+room)
 
 	var b strings.Builder
+	if strip != "" {
+		b.WriteString(strip + "\n\n")
+	}
 	for _, l := range lines[offset:end] {
 		b.WriteString(ansi.Truncate(l, width, "…") + "\n")
 	}
@@ -304,6 +322,9 @@ func (a App) serviceBody() string {
 		b.WriteString(ansi.Truncate(l, width, "…") + "\n")
 	}
 	b.WriteString("\n" + hintStyle.Render(ansi.Truncate(keys, width, "…")))
+	if side != nil {
+		return besideColumn(side, b.String(), a.height-1-2)
+	}
 	return b.String()
 }
 

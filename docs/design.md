@@ -53,7 +53,7 @@ and Ledger.
 | # | Screen | The question it answers | Needs the config file? |
 |---|---|---|---|
 | 1 | Home | Is everything up? Status, last deploy, and commit per service and environment, plus a "needs attention" list. | No. Grouping into products does. |
-| 2 | Service | What is this service doing? Tasks, deployment, health check, image, size, URL, stack. A **Command behind this** box shows the AWS CLI calls the tool made, so every answer can be checked and the commands learned. | No |
+| 2 | Service | What is this service doing? Tasks, deployment, health check, image, size, URL, stack. Its product's other services and databases, by environment, as a column on the left (100 columns or wider) or a line at the top; `[` and `]` go to the previous and next service of the product. A **Command behind this** box shows the AWS CLI calls the tool made, so every answer can be checked and the commands learned. | No |
 | 3 | Logs | Why did that request fail? Live logs with a filter, a jump to all lines of one request, and a jump to the same time in the other environment. | No |
 | 4 | Deploy watch | I pushed. Did it land? `w` on an ECS service follows the rollout step by step: the new version and its image, new tasks starting, the load balancer's health checks (`elasticloadbalancing:DescribeTargetHealth`), the old version stopping, and done or failed with AWS's reason. It reads again every 5 seconds until the deploy ends. Later: the CI run, image push, and stack update before it, App Runner, and a notice when done. | No |
 | 5 | Settings diff | What is different between two services? Environment variables side by side. Secret-backed values show a short fingerprint, so you see same or different without the value. Catches "staging uses production's key". | No. You pick any two services, or the config file pairs them. |
@@ -173,7 +173,7 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
    `:databases`, `:secrets`, and the Links section on the Service screen), map view, Amplify.
 4. Who changed what (CloudTrail), then risks and cost. (Built.)
 4b. Products and environments: tags, names, the config file, the top bar badge, `:groups`.
-   (Built.) Next: a Service sidebar with the product's other parts by environment, and a Home grid
+   (Built.) The Service screen's product column or line, with `[` `]`. (Built.) Next: a Home grid
    of products by environment.
 5. Maybe: safe actions on non-production only, with confirmation.
 
