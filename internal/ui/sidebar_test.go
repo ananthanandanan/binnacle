@@ -29,48 +29,100 @@ func fitsIn(t *testing.T, name, view string, w int) {
 func TestProductStrip(t *testing.T) {
 	a := openNamed(t, demoHomeOf(t, "acme-main"), "storefront-staging-api")
 	view := ansi.Strip(a.View().Content)
-	if !strings.Contains(view, "storefront · STAGING [api] web db · PRODUCTION api web db  [ ] switch") {
-		t.Errorf("the product strip should show at 80 columns:\n%s", view)
+	if !strings.Contains(view, "storefront · STAGING ›[api] web db · PRODUCTION api web db  [ ] move") {
+		t.Errorf("the product line should show at 80 columns:\n%s", view)
 	}
 	checkFits(t, "Service with the strip", a.View().Content)
 
-	// ] goes to the next service of the product, skipping databases; [
-	// goes back; both go round.
-	for _, step := range []struct {
-		key, want string
-	}{
-		{"]", "storefront-staging-web"},
-		{"]", "storefront-prod-api"},
-		{"]", "storefront-prod-web"},
-		{"]", "storefront-staging-api"},
-		{"[", "storefront-prod-web"},
-	} {
-		a, _ = press(t, a, runes(step.key))
-		if a.screen != screenService || a.svc.target.Name != step.want {
-			t.Fatalf("%s: want %s, got %s", step.key, step.want, a.svc.target.Name)
+	// ] moves the highlight through every row the line shows, databases
+	// included, without opening anything; it goes round.
+	for _, want := range []string{"›web", "›db", "›api", "›web", "›db", "›[api]"} {
+		a, _ = press(t, a, runes("]"))
+		view := ansi.Strip(a.View().Content)
+		if !strings.Contains(view, want) || a.svc.target.Name != "storefront-staging-api" {
+			t.Fatalf("] should move to %s and open nothing (open: %s):\n%s", want, a.svc.target.Name, view)
 		}
 	}
-	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "PRODUCTION api [web] db") {
-		t.Errorf("the strip should mark the open service:\n%s", view)
+	// enter opens the highlighted service.
+	a, _ = press(t, a, runes("["), runes("["), runes("["))
+	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "PRODUCTION ›api") || !strings.Contains(view, "enter open") {
+		t.Fatalf("the highlight should be on production's api:\n%s", view)
+	}
+	a, _ = press(t, a, enter)
+	if a.screen != screenService || a.svc.target.Name != "storefront-prod-api" {
+		t.Fatalf("enter should open storefront-prod-api: %s", a.svc.target.Name)
+	}
+	// enter on the open service says so.
+	a, _ = press(t, a, enter)
+	if !strings.Contains(ansi.Strip(a.View().Content), "That is the service open now.") {
+		t.Errorf("enter on the open service should say so:\n%s", a.View().Content)
 	}
 
-	// One environment per profile: the strip shows that one.
+	// One environment per profile: the line shows that one.
 	b := demoService(t, "acme-staging", "storefront-api")
-	if view := ansi.Strip(b.View().Content); !strings.Contains(view, "storefront · STAGING [api] web db") {
-		t.Errorf("acme-staging's strip:\n%s", view)
+	if view := ansi.Strip(b.View().Content); !strings.Contains(view, "storefront · STAGING ›[api] web db") {
+		t.Errorf("acme-staging's line:\n%s", view)
 	}
 }
 
-func TestNoStripAlone(t *testing.T) {
-	// reports is its product's only service; the strip shows its
-	// database, but no [ ] hint, and ] says there is nowhere to go.
-	a := openNamed(t, demoHomeOf(t, "acme-main"), "reports")
-	if view := ansi.Strip(a.View().Content); strings.Contains(view, "[ ] switch") || !strings.Contains(view, "reports · PRODUCTION db · NO ENVIRONMENT [reports]") {
-		t.Errorf("the strip should show the database, with no [ ] hint:\n%s", view)
+func TestOpenFromColumn(t *testing.T) {
+	a := openNamed(t, demoHomeOf(t, "acme-main"), "storefront-staging-api")
+	// The database: :databases with it picked; esc comes back.
+	a, _ = press(t, a, runes("]"), runes("]"), enter)
+	if a.screen != screenResources || a.res.kind != resDatabases {
+		t.Fatalf("enter on db should open :databases: screen %v", a.screen)
 	}
-	a, _ = press(t, a, runes("]"))
-	if a.svc.target.Name != "reports" || !strings.Contains(ansi.Strip(a.View().Content), "No other service of this product on Home.") {
-		t.Errorf("] should say there is nothing to go to:\n%s", a.View().Content)
+	if rows := a.res.visible(); a.res.nameOf(rows[a.res.cursor]) != "storefront-db-staging" {
+		t.Errorf("storefront-db-staging should be picked, got %s", a.res.nameOf(rows[a.res.cursor]))
+	}
+	a, _ = press(t, a, esc)
+	if a.screen != screenService || a.svc.target.Name != "storefront-staging-api" {
+		t.Fatalf("esc should come back to the service: screen %v, %s", a.screen, a.svc.target.Name)
+	}
+
+	// Wide: stacks and secrets are rows too.
+	m, _ := a.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	a = m.(App)
+	rows, _ := a.sideRows()
+	at := func(label, kind string) int {
+		for i, r := range rows {
+			if r.label == label && r.kind == kind && r.env.Name == "staging" {
+				return i
+			}
+		}
+		t.Fatalf("no %s %s row", label, kind)
+		return -1
+	}
+	a.svc.sideAt, a.svc.sideMoved = at("storefront", "stack"), true
+	a, _ = press(t, a, enter)
+	if a.screen != screenResources || a.res.kind != resStacks {
+		t.Fatalf("enter on a stack should open :stacks: screen %v", a.screen)
+	}
+	if rows := a.res.visible(); a.res.nameOf(rows[a.res.cursor]) != "storefront-staging" {
+		t.Errorf("storefront-staging should be picked, got %s", a.res.nameOf(rows[a.res.cursor]))
+	}
+	a, _ = press(t, a, esc)
+
+	a.svc.sideAt, a.svc.sideMoved = at("secrets", "2"), true
+	a, _ = press(t, a, enter)
+	view := ansi.Strip(a.View().Content)
+	if a.screen != screenResources || a.res.kind != resSecrets || !strings.Contains(view, "read by storefront in staging") {
+		t.Fatalf("enter on secrets should open :secrets for staging's storefront:\n%s", view)
+	}
+	// Staging's storefront reads its own secret, and production's maps
+	// key: the made-up mistake the demo carries.
+	var names []string
+	for _, i := range a.res.visible() {
+		names = append(names, a.res.secrets[i].Name)
+	}
+	if len(names) != 2 || !strings.HasPrefix(names[0]+names[1], "storefront/") ||
+		!strings.Contains(strings.Join(names, " "), "storefront/staging") || !strings.Contains(strings.Join(names, " "), "storefront/prod") {
+		t.Errorf("want the two secrets staging's storefront reads, got %v", names)
+	}
+	fitsIn(t, "secrets read by storefront", a.View().Content, 120)
+	a, _ = press(t, a, esc)
+	if a.screen != screenService {
+		t.Errorf("esc should come back to the service: %v", a.screen)
 	}
 }
 
@@ -79,7 +131,7 @@ func TestProductColumn(t *testing.T) {
 	m, _ := a.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
 	a = m.(App)
 	view := ansi.Strip(a.View().Content)
-	for _, want := range []string{"/ storefront", "STAGING", "›● api                 ecs │", "PRODUCTION", "[ ] previous, next"} {
+	for _, want := range []string{"/ storefront", "STAGING", "›● api                 ecs │", "PRODUCTION", "[ ] move"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the column should show %q:\n%s", want, view)
 		}
@@ -115,8 +167,8 @@ func TestSideReadOnce(t *testing.T) {
 		return demo.Databases(ctx, profile)
 	}
 	a = openNamed(t, a, "storefront-staging-api")
-	a, _ = press(t, a, runes("]"), runes("]"))
-	if n != 1 {
+	a, _ = press(t, a, runes("]"), enter, runes("["), enter) // to web and back
+	if n != 1 || a.svc.target.Name != "storefront-staging-api" {
 		t.Errorf("read the databases %d times, want 1", n)
 	}
 	a, _ = press(t, a, runes("r"))

@@ -17,8 +17,10 @@ import (
 
 // The Service screen shows the open service's product: its other services,
 // its databases, stacks, and secrets, by environment. On a wide screen it is
-// a column on the left; on a narrow one, a line at the top. [ and ] go to
-// the product's previous and next service. It uses Home's list (each
+// a column on the left; on a narrow one, a line at the top. [ and ] move a
+// highlight through its rows, and enter opens the highlighted one: a
+// service on its Service screen, a database, stack, or secrets on their
+// list with it picked, from where esc comes back. It uses Home's list (each
 // service's settings name its secrets and database hosts), and reads the
 // databases and stacks once per profile and region, in the background,
 // with free calls.
@@ -86,6 +88,9 @@ type sideItem struct {
 	order   int                // services, databases, stacks, then secrets
 	mark    string             // a status mark, for a stack
 	current bool               // the open service
+	name    string             // a database's or stack's full name
+	env     groups.Env
+	users   []inventory.Service // for secrets: the services that read them
 }
 
 // sideGroup is one environment's things.
@@ -107,6 +112,7 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 	byEnv := map[groups.Env][]sideItem{}
 	n := 0
 	add := func(e groups.Env, it sideItem) {
+		it.env = e
 		byEnv[e] = append(byEnv[e], it)
 		n++
 	}
@@ -133,6 +139,7 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 	}
 	services := a.home.snap.Services
 	secretsBy := map[groups.Env][]string{}
+	usersBy := map[groups.Env][]inventory.Service{}
 	for i := range services {
 		s := &services[i]
 		p := srt.PlaceItem(itemOf(*s))
@@ -147,6 +154,9 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 		for _, ref := range s.Secrets {
 			secretsBy[p.Env] = appendNew(secretsBy[p.Env], ref.ID)
 		}
+		if len(s.Secrets) > 0 {
+			usersBy[p.Env] = append(usersBy[p.Env], *s)
+		}
 	}
 	// Databases: the list, if read, then those named in settings.
 	seen := map[string]bool{}
@@ -156,7 +166,7 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 		}
 		seen[name] = true
 		if e, ok := envOf(name, tags); ok {
-			add(e, sideItem{label: label(srt.Place(name, tags), name), kind: "RDS", order: 1})
+			add(e, sideItem{label: label(srt.Place(name, tags), name), kind: "RDS", order: 1, name: name})
 		}
 	}
 	for _, d := range a.side.dbs {
@@ -182,7 +192,7 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 		if rest, ok := strings.CutPrefix(label, product+"-"); ok {
 			label = rest // in the product's column, its name adds nothing
 		}
-		add(e, sideItem{label: label, kind: "stack", order: 2, mark: a.stackMark(st.Status)})
+		add(e, sideItem{label: label, kind: "stack", order: 2, mark: a.stackMark(st.Status), name: st.Name})
 	}
 	if a.svc.stackFound {
 		addStack(a.svc.stack, targetEnv)
@@ -195,7 +205,7 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 	// Secrets: how many the product's services read, in each environment.
 	for e, ids := range secretsBy {
 		if len(ids) > 0 {
-			byEnv[e] = append(byEnv[e], sideItem{label: "secrets", kind: strconv.Itoa(len(ids)), order: 3})
+			byEnv[e] = append(byEnv[e], sideItem{label: "secrets", kind: strconv.Itoa(len(ids)), order: 3, env: e, users: usersBy[e]})
 		}
 	}
 	if n < 2 {
@@ -215,42 +225,71 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 	return product, out, true
 }
 
-// productServices are the product's services in the order shown, and the
-// open one's index (-1 when it is not among them).
-func (a App) productServices() ([]inventory.Service, int) {
+// sideRows are the rows [ and ] move through, in the order shown: every
+// row of the column, or on a narrow screen the services and databases the
+// line shows. cur is the highlighted row.
+func (a App) sideRows() (rows []sideItem, cur int) {
 	_, gs, ok := a.productParts()
 	if !ok {
 		return nil, -1
 	}
-	var out []inventory.Service
-	cur := -1
+	wide := a.width >= sideWide
+	open := 0
 	for _, g := range gs {
 		for _, it := range g.items {
-			if it.svc == nil {
+			if !wide && it.order > 1 {
 				continue
 			}
 			if it.current {
-				cur = len(out)
+				open = len(rows)
 			}
-			out = append(out, *it.svc)
+			rows = append(rows, it)
 		}
 	}
-	return out, cur
+	cur = open
+	if a.svc.sideMoved {
+		cur = min(a.svc.sideAt, len(rows)-1)
+	}
+	return rows, cur
 }
 
-// stepProduct opens the product's previous (-1) or next (+1) service,
-// going round.
-func (a App) stepProduct(step int) (App, tea.Cmd) {
-	list, cur := a.productServices()
-	if len(list) < 2 {
-		a.svc.note = "No other service of this product on Home."
+// moveSide moves the highlight up (-1) or down (+1), going round.
+func (a App) moveSide(step int) App {
+	rows, cur := a.sideRows()
+	if len(rows) < 2 {
+		a.svc.note = "Nothing else of this product to go to."
+		return a
+	}
+	a.svc.sideAt, a.svc.sideMoved = (cur+step+len(rows))%len(rows), true
+	return a
+}
+
+// openSide opens the highlighted row.
+func (a App) openSide() (App, tea.Cmd) {
+	rows, cur := a.sideRows()
+	if cur < 0 {
 		return a, nil
 	}
-	if cur < 0 {
-		cur = 0
+	it := rows[cur]
+	switch {
+	case it.current:
+		a.svc.note = "That is the service open now. [ ] move to another row."
+		return a, nil
+	case it.svc != nil:
+		return a.openService(*it.svc, false)
 	}
-	next := (cur + step + len(list)) % len(list)
-	return a.openService(list[next], false)
+	kind := map[int]resKind{1: resDatabases, 2: resStacks, 3: resSecrets}[it.order]
+	product, _, _ := a.productParts()
+	a, cmd := a.openResources(kind)
+	a.res.back, a.res.pick = true, it.name
+	if kind == resSecrets {
+		a.res.only = it.users
+		if a.res.only == nil {
+			a.res.only = []inventory.Service{}
+		}
+		a.res.scope = "read by " + product + " in " + strings.ToLower(envName(it.env))
+	}
+	return a, cmd
 }
 
 // envName is an environment for a heading, or "NO ENVIRONMENT".
@@ -268,6 +307,8 @@ func (a App) sideColumn() []string {
 		return nil
 	}
 	out := []string{boldStyle.Render(ansi.Truncate("/ "+product, sideWidth, "…"))}
+	rows, cur := a.sideRows()
+	at := 0 // the row's place in rows
 	for _, g := range gs {
 		head := hintStyle.Render(envName(g.env))
 		if g.env.Name != "" {
@@ -286,15 +327,23 @@ func (a App) sideColumn() []string {
 			case it.mark != "":
 				mark = it.mark + " "
 			}
-			if it.current {
-				out = append(out, a.colored("›", colorAccent)+mark+boldStyle.Render(text)+strings.Repeat(" ", max(1, room-lipgloss.Width(text)+1))+kind)
-			} else {
-				out = append(out, " "+mark+line)
+			pointer := " "
+			if at == cur {
+				pointer = a.colored("›", colorAccent)
 			}
+			if it.current {
+				line = boldStyle.Render(text) + strings.Repeat(" ", max(1, room-lipgloss.Width(text)+1)) + kind
+			}
+			out = append(out, pointer+mark+line)
+			at++
 		}
 	}
-	if list, _ := a.productServices(); len(list) > 1 {
-		out = append(out, "", hintStyle.Render("[ ] previous, next"))
+	if len(rows) > 1 {
+		hint := "[ ] move"
+		if cur >= 0 && !rows[cur].current {
+			hint += " · enter open"
+		}
+		out = append(out, "", hintStyle.Render(hint))
 	}
 	return out
 }
@@ -307,20 +356,29 @@ func (a App) sideStrip(width int) string {
 		return ""
 	}
 	parts := []string{boldStyle.Render(product)}
+	rows, cur := a.sideRows()
+	at := 0
 	for _, g := range gs {
 		var names []string
 		for _, it := range g.items {
 			if it.order > 1 {
 				continue // stacks and secrets: the column only
 			}
-			switch {
-			case it.current:
-				names = append(names, a.colored("["+it.label+"]", colorAccent))
-			case it.svc == nil:
-				names = append(names, hintStyle.Render(it.label))
-			default:
-				names = append(names, it.label)
+			name := it.label
+			if it.current {
+				name = "[" + name + "]"
 			}
+			switch {
+			case at == cur:
+				names = append(names, a.colored("›"+name, colorAccent))
+			case it.current:
+				names = append(names, boldStyle.Render(name))
+			case it.svc == nil:
+				names = append(names, hintStyle.Render(name))
+			default:
+				names = append(names, name)
+			}
+			at++
 		}
 		head := hintStyle.Render(envName(g.env))
 		if g.env.Name != "" {
@@ -330,8 +388,12 @@ func (a App) sideStrip(width int) string {
 	}
 	line := strings.Join(parts, hintStyle.Render(" · "))
 	hint := ""
-	if list, _ := a.productServices(); len(list) > 1 {
-		hint = hintStyle.Render("  [ ] switch")
+	if len(rows) > 1 {
+		hint = "  [ ] move"
+		if cur >= 0 && !rows[cur].current {
+			hint = "  enter open"
+		}
+		hint = hintStyle.Render(hint)
 	}
 	if lipgloss.Width(line)+lipgloss.Width(hint) <= width {
 		return line + hint

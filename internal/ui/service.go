@@ -37,6 +37,11 @@ type serviceView struct {
 	stackFound   bool
 	stackErr     error
 	stackLoading bool
+
+	// The highlighted row of the product column, once [ or ] moved it;
+	// before that, the open service's row.
+	sideAt    int
+	sideMoved bool
 }
 
 // stackMsg is the answer to finding a service's stack.
@@ -231,9 +236,11 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return a, tea.SetClipboard(strings.Join(cmds, "\n"))
 	case "[":
-		return a.stepProduct(-1)
+		return a.moveSide(-1), nil
 	case "]":
-		return a.stepProduct(+1)
+		return a.moveSide(+1), nil
+	case "enter":
+		return a.openSide()
 	case "up", "k":
 		v.offset = max(0, v.offset-1)
 	case "down", "j":

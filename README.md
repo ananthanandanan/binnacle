@@ -28,7 +28,9 @@ long AWS CLI commands or walls of JSON.
 - Show a service's product next to it: its other services and databases, by environment
   (`storefront · STAGING [api] web db · PRODUCTION api web db`). On a screen 100 columns or wider
   it is a column on the left, which also lists the product's stacks with their health and how
-  many secrets each environment reads. `[` and `]` go to the product's previous and next service.
+  many secrets each environment reads. `[` and `]` move through its rows, and `enter` opens the
+  one picked: a service on its own screen, or a database, stack, or the secrets on their list with
+  it picked. `esc` comes back.
   It reads the databases and stacks once per profile and region (`rds:DescribeDBInstances`,
   `rds:DescribeDBClusters`, `cloudformation:DescribeStacks`; all free).
 - Show an ECS service's tasks (`t` on a service): which are running or starting, and why recent

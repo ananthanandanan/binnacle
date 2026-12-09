@@ -34,7 +34,7 @@ var helpFor = map[screen][]helpKey{
 		{"w", "watch its deploy: new tasks, health checks, old ones stopping (ECS)"},
 		{"t", "see its tasks: running, starting, and why recent ones stopped (ECS)"},
 		{"h", "who changed this service: its CloudTrail write actions"},
-		{"[  ]", "the previous or next service of this product"},
+		{"[  ] enter", "move in this product's column; open that row"},
 		{"l", "read this service's logs"},
 		{"d", "compare its settings with another service"},
 		{"c", "copy the commands under \"Command behind this\""},

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,6 +70,12 @@ type resourcesView struct {
 	filter    string
 	filtering bool
 	note      string
+
+	// Set when opened from the Service screen's product column.
+	pick  string              // the row to select once the list is read
+	only  []inventory.Service // for secrets: show only those these services read
+	scope string              // says what only shows, like "read by storefront in staging"
+	back  bool                // esc goes back to the Service screen
 }
 
 // resourcesMsg is the answer to reading a list.
@@ -122,7 +129,26 @@ func (a App) loadedResources(msg resourcesMsg) App {
 	v.loading, v.err, v.at = false, msg.err, time.Now()
 	v.stacks, v.dbs, v.secrets, v.problems = msg.stacks, msg.dbs, msg.secrets, msg.problems
 	v.cursor = min(v.cursor, max(0, v.rows()-1))
+	if v.pick != "" {
+		for i, row := range v.visible() {
+			if v.nameOf(row) == v.pick {
+				v.cursor = i
+			}
+		}
+		v.pick = ""
+	}
 	return a
+}
+
+// nameOf is row i's name.
+func (v resourcesView) nameOf(i int) string {
+	switch v.kind {
+	case resStacks:
+		return v.stacks[i].Name
+	case resDatabases:
+		return v.dbs[i].ID
+	}
+	return v.secrets[i].Name
 }
 
 // matchText is the text of row i that the filter looks in.
@@ -145,6 +171,9 @@ func (v resourcesView) visible() []int {
 	want := strings.ToLower(v.filter)
 	var out []int
 	for i := range n {
+		if v.only != nil && v.kind == resSecrets && !slices.ContainsFunc(v.only, v.secrets[i].Uses) {
+			continue
+		}
 		if want == "" || strings.Contains(strings.ToLower(v.matchText(i)), want) {
 			out = append(out, i)
 		}
@@ -186,12 +215,18 @@ func (a App) updateResources(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			break
 		}
 		a.screen = screenHome
+		if v.back {
+			a.screen = screenService // the service is still open, as it was
+		}
 		a.res.gen++
 	case "r":
 		if !v.loading {
-			kind, filter := v.kind, v.filter
-			a, cmd := a.openResources(kind)
-			a.res.filter = filter
+			old := *v
+			a, cmd := a.openResources(old.kind)
+			a.res.filter, a.res.only, a.res.scope, a.res.back = old.filter, old.only, old.scope, old.back
+			if rows := old.visible(); old.cursor < len(rows) {
+				a.res.pick = old.nameOf(rows[old.cursor])
+			}
 			return a, cmd
 		}
 	case "/":
@@ -302,6 +337,9 @@ func (a App) resourcesBody() string {
 	}
 	vis := v.visible()
 	head := fmt.Sprintf("%s · %d", title, len(vis))
+	if v.scope != "" {
+		head += hintStyle.Render(" " + v.scope)
+	}
 	if v.filter != "" || v.filtering {
 		head += hintStyle.Render(" matching “" + v.filter + "”")
 		if v.filtering {
