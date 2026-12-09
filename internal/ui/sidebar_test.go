@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -216,5 +217,33 @@ func TestSideReadOnce(t *testing.T) {
 	}
 	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "db") {
 		t.Errorf("the strip should show the database:\n%s", view)
+	}
+}
+
+func TestDatabaseLinkedBySettings(t *testing.T) {
+	// A database named only "staging" belongs to the product whose
+	// service names it in its settings, in that service's environment.
+	// Set after opening: reading the service would put back its own.
+	a := openNamed(t, demoHomeOf(t, "acme-main"), "helpdesk-api-staging")
+	services := slices.Clone(a.home.snap.Services)
+	for i := range services {
+		if services[i].Name == "helpdesk-api-staging" {
+			services[i].DBHosts = append(services[i].DBHosts, "staging.cx1a2b3c4d5e.eu-west-1.rds.amazonaws.com")
+		}
+	}
+	a.home.snap.Services = services
+	view := ansi.Strip(a.View().Content)
+	if !strings.Contains(view, "STAGING ›[api] db db") {
+		t.Errorf("staging's own database and the one its settings name should both show:\n%s", view)
+	}
+	rows, _ := a.sideRows()
+	found := false
+	for _, r := range rows {
+		if r.name == "staging" && r.env.Name == "staging" && r.label == "db" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("want a db row named staging in staging: %+v", rows)
 	}
 }

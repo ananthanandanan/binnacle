@@ -161,26 +161,50 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 			usersBy[p.Env] = append(usersBy[p.Env], *s)
 		}
 	}
-	// Databases: the list, if read, then those named in settings.
+	// Databases: first those the product's services name in their
+	// settings, whatever their names (a database named just "staging"
+	// still belongs); then any other whose name or tags give the product.
 	seen := map[string]bool{}
-	addDB := func(name string, tags map[string]string) {
-		if name == "" || seen[name] {
-			return
+	dbTags := func(name string) map[string]string {
+		if d, ok := a.findDB(name); ok {
+			return d.Tags
 		}
+		return nil
+	}
+	addDB := func(name string, e groups.Env) {
 		seen[name] = true
-		if e, ok := envOf(name, tags); ok {
-			add(e, sideItem{label: label(srt.Place(name, tags), name), kind: "RDS", order: 1, name: name})
+		p := srt.Place(name, dbTags(name))
+		lbl := label(p, name)
+		if p.Product == "" {
+			lbl = "db" // its name is only an environment word
 		}
-	}
-	for _, d := range a.side.dbs {
-		addDB(d.ID, d.Tags)
-	}
-	for _, d := range a.res.dbs {
-		addDB(d.ID, d.Tags)
+		add(e, sideItem{label: lbl, kind: "RDS", order: 1, name: name})
 	}
 	for _, s := range services {
+		p := srt.PlaceItem(itemOf(s))
+		if p.Product != product {
+			continue
+		}
 		for _, h := range s.DBHosts {
-			addDB(inventory.DatabaseName(h), nil)
+			name := inventory.DatabaseName(h)
+			if name == "" || seen[name] {
+				continue
+			}
+			e := srt.Place(name, dbTags(name)).Env
+			if e.Name == "" {
+				e = p.Env // the service that uses it says where it is
+			}
+			addDB(name, e)
+		}
+	}
+	for _, list := range [][]inventory.Database{a.side.dbs, a.res.dbs} {
+		for _, d := range list {
+			if seen[d.ID] {
+				continue
+			}
+			if e, ok := envOf(d.ID, d.Tags); ok {
+				addDB(d.ID, e)
+			}
 		}
 	}
 	// Stacks: the open service's own, then any other naming the product.
