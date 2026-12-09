@@ -34,7 +34,7 @@ Binnacle is a general tool. Nothing about any one company's setup is in the code
 - **Optional config file for team setup.** `.binnacle.yaml`, in a team repository or the home
   folder (or `--config FILE`). Without it, Binnacle groups services into products and environments
   by AWS tags (`Environment`, `Application`, `Component`), then the words in their names
-  (`storefront-prod-api`), then the profile's name. The file adds a team's own words, like `live`
+  (`storefront-prod-api`), then the ECS cluster's name, then the profile's name. The file adds a team's own words, like `live`
   for production, and products whose names differ. If any source says production, it is
   production. When nothing says, `unmarked:` in the file decides, or else a plain name whose
   product is also in staging is guessed to be production (production names are often plain). See
@@ -53,7 +53,7 @@ and Ledger.
 | # | Screen | The question it answers | Needs the config file? |
 |---|---|---|---|
 | 1 | Home | Is everything up? Status, last deploy, and commit per service and environment, plus a "needs attention" list. | No. Grouping into products does. |
-| 2 | Service | What is this service doing? Tasks, deployment, health check, image, size, URL, stack. Its product's other services and databases, by environment, as a column on the left (100 columns or wider) or a line at the top; `[` and `]` go to the previous and next service of the product. A **Command behind this** box shows the AWS CLI calls the tool made, so every answer can be checked and the commands learned. | No |
+| 2 | Service | What is this service doing? Tasks, deployment, health check, image, size, URL, stack. Its product's other services and databases, by environment, as a column on the left (100 columns or wider, adding stacks and secret counts) or a line at the top; databases and stacks are read once per profile and region, free; `[` and `]` go to the previous and next service of the product. A **Command behind this** box shows the AWS CLI calls the tool made, so every answer can be checked and the commands learned. | No |
 | 3 | Logs | Why did that request fail? Live logs with a filter, a jump to all lines of one request, and a jump to the same time in the other environment. | No |
 | 4 | Deploy watch | I pushed. Did it land? `w` on an ECS service follows the rollout step by step: the new version and its image, new tasks starting, the load balancer's health checks (`elasticloadbalancing:DescribeTargetHealth`), the old version stopping, and done or failed with AWS's reason. It reads again every 5 seconds until the deploy ends. Later: the CI run, image push, and stack update before it, App Runner, and a notice when done. | No |
 | 5 | Settings diff | What is different between two services? Environment variables side by side. Secret-backed values show a short fingerprint, so you see same or different without the value. Catches "staging uses production's key". | No. You pick any two services, or the config file pairs them. |

@@ -17,8 +17,8 @@ long AWS CLI commands or walls of JSON.
   STAGING in amber, DEV in green. It works when one profile holds several environments
   (`storefront-staging-api` and `storefront-prod-api` side by side): Home shows every environment
   it found, and a service's screens show only its own. Binnacle reads the environment from AWS tags
-  (`Environment`, `Application`, `Component`), then from the words in the name, then from the
-  profile's name. If any of them says production, it is production. A plain name next to a
+  (`Environment`, `Application`, `Component`), then from the words in the name, then the ECS
+  cluster's name, then the profile's name. If any of them says production, it is production. A plain name next to a
   `-staging` twin (`storefront` and `storefront-staging`) is guessed to be production, and a grey
   `?` badge shows when some services say no environment. `:groups` shows how each
   service was sorted, and why. Most setups need no config; for your own words, like `live`, see
@@ -27,8 +27,10 @@ long AWS CLI commands or walls of JSON.
   logs, and settings.
 - Show a service's product next to it: its other services and databases, by environment
   (`storefront · STAGING [api] web db · PRODUCTION api web db`). On a screen 100 columns or wider
-  it is a column on the left. `[` and `]` go to the product's previous and next service. It
-  makes no extra AWS calls.
+  it is a column on the left, which also lists the product's stacks with their health and how
+  many secrets each environment reads. `[` and `]` go to the product's previous and next service.
+  It reads the databases and stacks once per profile and region (`rds:DescribeDBInstances`,
+  `rds:DescribeDBClusters`, `cloudformation:DescribeStacks`; all free).
 - Show an ECS service's tasks (`t` on a service): which are running or starting, and why recent
   ones stopped, with each container's exit code. `l` reads one task's logs.
 - Watch an ECS deploy (`w` on a service): the new version and its image, new tasks starting, the

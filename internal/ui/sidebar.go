@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"context"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -12,11 +15,63 @@ import (
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
-// The Service screen shows the open service's product: its other services
-// and its databases, by environment. On a wide screen it is a column on the
-// left; on a narrow one, a line at the top. [ and ] go to the product's
-// previous and next service. It reads nothing new: it uses Home's list,
-// service settings, and the database list if :databases was read.
+// The Service screen shows the open service's product: its other services,
+// its databases, stacks, and secrets, by environment. On a wide screen it is
+// a column on the left; on a narrow one, a line at the top. [ and ] go to
+// the product's previous and next service. It uses Home's list (each
+// service's settings name its secrets and database hosts), and reads the
+// databases and stacks once per profile and region, in the background,
+// with free calls.
+
+// sideData are the databases and stacks read for the product column.
+type sideData struct {
+	key     string // profile and region they were read for
+	loading bool
+	dbs     []inventory.Database
+	stacks  []inventory.Stack
+}
+
+// sideMsg is the answer to reading them.
+type sideMsg struct {
+	key    string
+	dbs    []inventory.Database
+	stacks []inventory.Stack
+}
+
+// sideCmd reads the databases and stacks, unless they were read for this
+// profile and region already. fresh reads them again. An error leaves the
+// lists empty: they only add rows.
+func (a App) sideCmd(fresh bool) (App, tea.Cmd) {
+	key := a.profile.Name + "@" + a.profile.Region
+	if (a.side.key == key && !fresh) || (a.rf.dbs == nil && a.rf.stacks == nil) {
+		return a, nil
+	}
+	a.side = sideData{key: key, loading: true}
+	profile, pin, rf := a.profile.Name, a.pin(), a.rf
+	return a, func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
+		defer cancel()
+		ctx = pin.ctx(cacheContext(ctx, fresh), profile)
+		msg := sideMsg{key: key}
+		var wg sync.WaitGroup
+		if rf.dbs != nil {
+			wg.Go(func() {
+				if l, err := rf.dbs(ctx, profile); err == nil {
+					msg.dbs = l.Databases
+				}
+			})
+		}
+		if rf.stacks != nil {
+			wg.Go(func() {
+				if st, err := rf.stacks(ctx, profile); err == nil {
+					msg.stacks = st
+				}
+			})
+		}
+		wg.Wait()
+		return msg
+	}
+}
 
 const (
 	sideWide  = 100 // from this width, the product shows as a column
@@ -25,9 +80,11 @@ const (
 
 // sideItem is one thing of the product.
 type sideItem struct {
-	label   string             // its part, like api, or its name
-	kind    string             // like ECS or RDS
-	svc     *inventory.Service // nil for a database
+	label   string             // its part, like api, or its name without environment words
+	kind    string             // like ECS or RDS, or the count of secrets
+	svc     *inventory.Service // nil for anything but a service
+	order   int                // services, databases, stacks, then secrets
+	mark    string             // a status mark, for a stack
 	current bool               // the open service
 }
 
@@ -43,7 +100,7 @@ type sideGroup struct {
 func (a App) productParts() (product string, out []sideGroup, ok bool) {
 	srt := a.sorter()
 	target := a.svc.target
-	product = srt.Place(target.Name, target.Tags).Product
+	product = srt.PlaceItem(itemOf(target)).Product
 	if product == "" {
 		return "", nil, false
 	}
@@ -57,12 +114,28 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 		if p.Part != "" {
 			return p.Part
 		}
-		return name
+		return srt.Bare(name)
+	}
+	// envOf is where a database or stack of the product goes: by its own
+	// name and tags, else the guess for the product, else the open
+	// service's environment when it is the open service's own.
+	envOf := func(name string, tags map[string]string) (groups.Env, bool) {
+		p := srt.Place(name, tags)
+		if p.Product != product && !groups.Mentions(name, product) {
+			return groups.Env{}, false
+		}
+		if p.Env.Name == "" {
+			if e, _, ok := srt.GuessFor(product); ok {
+				p.Env = e
+			}
+		}
+		return p.Env, true
 	}
 	services := a.home.snap.Services
+	secretsBy := map[groups.Env][]string{}
 	for i := range services {
 		s := &services[i]
-		p := srt.Place(s.Name, s.Tags)
+		p := srt.PlaceItem(itemOf(*s))
 		if p.Product != product {
 			continue
 		}
@@ -71,6 +144,9 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 			kind = "App Runner"
 		}
 		add(p.Env, sideItem{label: label(p, s.Name), kind: kind, svc: s, current: sameService(*s, target)})
+		for _, ref := range s.Secrets {
+			secretsBy[p.Env] = appendNew(secretsBy[p.Env], ref.ID)
+		}
 	}
 	// Databases: the list, if read, then those named in settings.
 	seen := map[string]bool{}
@@ -79,9 +155,12 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 			return
 		}
 		seen[name] = true
-		if p := srt.Place(name, tags); p.Product == product {
-			add(p.Env, sideItem{label: label(p, name), kind: "RDS"})
+		if e, ok := envOf(name, tags); ok {
+			add(e, sideItem{label: label(srt.Place(name, tags), name), kind: "RDS", order: 1})
 		}
+	}
+	for _, d := range a.side.dbs {
+		addDB(d.ID, d.Tags)
 	}
 	for _, d := range a.res.dbs {
 		addDB(d.ID, d.Tags)
@@ -91,17 +170,42 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 			addDB(inventory.DatabaseName(h), nil)
 		}
 	}
+	// Stacks: the open service's own, then any other naming the product.
+	targetEnv := srt.PlaceItem(itemOf(target)).Env
+	seenStack := map[string]bool{}
+	addStack := func(st inventory.Stack, e groups.Env) {
+		if seenStack[st.Name] {
+			return
+		}
+		seenStack[st.Name] = true
+		label := srt.Bare(st.Name)
+		if rest, ok := strings.CutPrefix(label, product+"-"); ok {
+			label = rest // in the product's column, its name adds nothing
+		}
+		add(e, sideItem{label: label, kind: "stack", order: 2, mark: a.stackMark(st.Status)})
+	}
+	if a.svc.stackFound {
+		addStack(a.svc.stack, targetEnv)
+	}
+	for _, st := range a.side.stacks {
+		if e, ok := envOf(st.Name, nil); ok {
+			addStack(st, e)
+		}
+	}
+	// Secrets: how many the product's services read, in each environment.
+	for e, ids := range secretsBy {
+		if len(ids) > 0 {
+			byEnv[e] = append(byEnv[e], sideItem{label: "secrets", kind: strconv.Itoa(len(ids)), order: 3})
+		}
+	}
 	if n < 2 {
 		return product, nil, false
 	}
 	for e, items := range byEnv {
-		// Services first, then databases; each by label.
+		// Services first, then databases, stacks, secrets; each by label.
 		slices.SortStableFunc(items, func(x, y sideItem) int {
-			if (x.svc == nil) != (y.svc == nil) {
-				if x.svc == nil {
-					return 1
-				}
-				return -1
+			if x.order != y.order {
+				return x.order - y.order
 			}
 			return strings.Compare(x.label, y.label)
 		})
@@ -176,8 +280,11 @@ func (a App) sideColumn() []string {
 			text := ansi.Truncate(it.label, max(4, room), "…")
 			line := text + strings.Repeat(" ", max(1, room-lipgloss.Width(text)+1)) + kind
 			mark := "  "
-			if it.svc != nil {
+			switch {
+			case it.svc != nil:
 				mark = a.stateMark(it.svc.State) + " "
+			case it.mark != "":
+				mark = it.mark + " "
 			}
 			if it.current {
 				out = append(out, a.colored("›", colorAccent)+mark+boldStyle.Render(text)+strings.Repeat(" ", max(1, room-lipgloss.Width(text)+1))+kind)
@@ -203,6 +310,9 @@ func (a App) sideStrip(width int) string {
 	for _, g := range gs {
 		var names []string
 		for _, it := range g.items {
+			if it.order > 1 {
+				continue // stacks and secrets: the column only
+			}
 			switch {
 			case it.current:
 				names = append(names, a.colored("["+it.label+"]", colorAccent))
@@ -254,4 +364,26 @@ func besideColumn(side []string, body string, height int) string {
 		}
 	}
 	return b.String()
+}
+
+// appendNew appends s unless list has it.
+func appendNew(list []string, s string) []string {
+	if slices.Contains(list, s) {
+		return list
+	}
+	return append(list, s)
+}
+
+// stackMark is a stack's health as a colored dot.
+func (a App) stackMark(status string) string {
+	switch inventory.StackHealth(status) {
+	case inventory.HealthOK:
+		return a.colored("●", colorGood)
+	case inventory.HealthWorking:
+		return a.colored("◐", colorInfo)
+	case inventory.HealthWarn:
+		return a.colored("▲", colorWarn)
+	default:
+		return a.colored("✘", colorBad)
+	}
 }

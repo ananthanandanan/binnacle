@@ -1,12 +1,16 @@
 package ui
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ananthanandanan/binnacle/internal/demo"
+	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
 // fitsIn checks a view fits w columns and 24 lines.
@@ -84,4 +88,42 @@ func TestProductColumn(t *testing.T) {
 		t.Error("a wide screen has the column, not the strip")
 	}
 	fitsIn(t, "Service with the column", a.View().Content, 120)
+}
+
+func TestProductColumnRows(t *testing.T) {
+	// The column adds stacks (with their health) and how many secrets
+	// each environment's services read; the strip leaves them out.
+	a := openNamed(t, demoHomeOf(t, "acme-main"), "ledger-web")
+	m, _ := a.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	a = m.(App)
+	view := ansi.Strip(a.View().Content)
+	for _, want := range []string{"/ ledger", "● ledger            stack", "● database          stack", "secrets               1", "›● web          app runner"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("the column should show %q:\n%s", want, view)
+		}
+	}
+	fitsIn(t, "column with stacks", a.View().Content, 120)
+}
+
+func TestSideReadOnce(t *testing.T) {
+	// The databases and stacks are read once per profile and region, not
+	// each time a service opens; r reads them again.
+	n := 0
+	a := demoHomeOf(t, "acme-main")
+	a.rf.dbs = func(ctx context.Context, profile string) (inventory.DatabaseList, error) {
+		n++
+		return demo.Databases(ctx, profile)
+	}
+	a = openNamed(t, a, "storefront-staging-api")
+	a, _ = press(t, a, runes("]"), runes("]"))
+	if n != 1 {
+		t.Errorf("read the databases %d times, want 1", n)
+	}
+	a, _ = press(t, a, runes("r"))
+	if n != 2 {
+		t.Errorf("r should read again: %d", n)
+	}
+	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "db") {
+		t.Errorf("the strip should show the database:\n%s", view)
+	}
 }

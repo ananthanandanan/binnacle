@@ -235,3 +235,32 @@ func TestUnmarked(t *testing.T) {
 		t.Errorf("a wrong unmarked should be an error: %v", err)
 	}
 }
+
+func TestClusterBareMentions(t *testing.T) {
+	s := New(Config{}, "acme-main")
+	// The cluster's name counts after the service's own.
+	p := s.PlaceItem(Item{Name: "storefront", In: "storefront-production"})
+	if p.Env.Name != "production" || p.EnvFrom != "cluster" {
+		t.Errorf("the cluster should give production: %+v", p)
+	}
+	p = s.PlaceItem(Item{Name: "storefront-staging", In: "shared-prod"})
+	if !p.Env.Prod() || p.EnvFrom != "cluster (says production)" {
+		t.Errorf("a production cluster always wins: %+v", p)
+	}
+	// It comes before a guess.
+	g := s.With(Item{Name: "storefront-dev"})
+	if p := g.PlaceItem(Item{Name: "storefront", In: "acme-staging"}); p.Env.Name != "staging" {
+		t.Errorf("the cluster should win over a guess: %+v", p)
+	}
+	for in, want := range map[string]string{
+		"storefront-staging-api": "storefront-api", "helpdesk-api-production": "helpdesk-api", "prod": "prod",
+	} {
+		if got := s.Bare(in); got != want {
+			t.Errorf("Bare(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if !Mentions("storefront-ecs-service", "storefront") || Mentions("storefronts", "storefront") ||
+		!Mentions("customer-portal-db", "customer-portal") || Mentions("x", "") {
+		t.Error("Mentions is wrong")
+	}
+}

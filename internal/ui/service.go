@@ -82,7 +82,8 @@ func (a App) WithDetail(f inventory.DetailFunc) App {
 func (a App) openService(s inventory.Service, fresh bool) (App, tea.Cmd) {
 	a.screen = screenService
 	a.svc = serviceView{describe: a.svc.describe, target: s, loading: true, stackLoading: a.rf.stackOf != nil}
-	return a, tea.Batch(a.detailCmd(fresh), a.stackCmd())
+	a, side := a.sideCmd(fresh)
+	return a, tea.Batch(a.detailCmd(fresh), a.stackCmd(), side)
 }
 
 // stackCmd finds the stack that made the open service, in the background.

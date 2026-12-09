@@ -35,7 +35,7 @@ type sortCache struct {
 func (a App) sorter() groups.Sorter {
 	var items []groups.Item
 	for _, s := range a.home.snap.Services {
-		items = append(items, groups.Item{Name: s.Name, Tags: s.Tags})
+		items = append(items, itemOf(s))
 	}
 	for _, d := range a.res.dbs {
 		items = append(items, groups.Item{Name: d.ID, Tags: d.Tags})
@@ -43,7 +43,7 @@ func (a App) sorter() groups.Sorter {
 	var key strings.Builder
 	key.WriteString(a.profile.Name + "\x00" + a.cfg.Path)
 	for _, it := range items {
-		key.WriteString("\x00" + it.Name)
+		key.WriteString("\x00" + it.Name + "@" + it.In)
 		for _, k := range slices.Sorted(maps.Keys(it.Tags)) {
 			key.WriteString("\x01" + k + "=" + it.Tags[k])
 		}
@@ -60,7 +60,7 @@ func (a App) sorter() groups.Sorter {
 
 // placeOf is where a service goes.
 func (a App) placeOf(s inventory.Service) groups.Place {
-	return a.sorter().Place(s.Name, s.Tags)
+	return a.sorter().PlaceItem(itemOf(s))
 }
 
 // isProd reports whether a thing with this name and these tags is in
@@ -82,7 +82,7 @@ func (a App) homeEnvs() []groups.Env {
 	var out []groups.Env
 	unknown := false
 	for _, svc := range a.home.snap.Services {
-		e := s.Place(svc.Name, svc.Tags).Env
+		e := s.PlaceItem(itemOf(svc)).Env
 		if e.Name == "" {
 			unknown = true
 		} else if !slices.Contains(out, e) {
@@ -286,4 +286,9 @@ func (a App) groupsBody() string {
 	}
 	b.WriteString(strings.Join(below, "\n"))
 	return b.String()
+}
+
+// itemOf is a service for the sorter: its name, tags, and cluster.
+func itemOf(s inventory.Service) groups.Item {
+	return groups.Item{Name: s.Name, Tags: s.Tags, In: s.Cluster}
 }

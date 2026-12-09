@@ -34,14 +34,15 @@ It reads these, in this order, and uses the first that says something:
 | 1 | Your config file | `words: [live]` |
 | 2 | AWS tags | `Environment=production`, `Application=storefront`, `Component=api` |
 | 3 | Words in the name | `storefront-prod-api` |
-| 4 | The profile's name | `acme-staging` |
+| 4 | The ECS cluster's name | `storefront-api` in cluster `shop-production` |
+| 5 | The profile's name | `acme-staging` |
 
 When none of these says anything, two defaults follow:
 
 | Order | Source | Example |
 | --- | --- | --- |
-| 5 | `unmarked:` in your config file | `unmarked: production` |
-| 6 | A guess | `storefront` is production, because `storefront-staging` is staging |
+| 6 | `unmarked:` in your config file | `unmarked: production` |
+| 7 | A guess | `storefront` is production, because `storefront-staging` is staging |
 
 The guess: when another service or database of the same product is in staging or dev, a name
 that says nothing is guessed to be production. Many teams add `-staging` to staging's names and
@@ -226,4 +227,4 @@ binnacle --config ./.binnacle.yaml
 
 Then type `:groups`. The top of the screen says which config file is used. The **ENV FROM**
 column says where each environment came from: `config`, `tag Environment`, `name`, `profile`,
-`config unmarked`, or `guess`.
+`cluster`, `config unmarked`, or `guess`.

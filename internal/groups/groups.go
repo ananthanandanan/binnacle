@@ -7,7 +7,8 @@
 //  1. the config file (.binnacle.yaml), when a rule there matches
 //  2. AWS tags, like Environment, Application, and Component
 //  3. the words of the name
-//  4. the words of the profile name, for the environment only
+//  4. the words of what holds it, like the ECS cluster, for the environment
+//  5. the words of the profile name, for the environment only
 //
 // One rule comes before all of them: if any of these says production, the
 // environment is production. A production service shown as staging is the
@@ -15,8 +16,8 @@
 //
 // When none of them gives an environment, two defaults follow, in order:
 //
-//  5. the config file's "unmarked" environment
-//  6. a guess: production, when another thing of the same product is in
+//  6. the config file's "unmarked" environment
+//  7. a guess: production, when another thing of the same product is in
 //     staging or dev. Many teams add -staging to staging names and leave
 //     production's plain, and guessing production is the safe mistake.
 //
@@ -112,10 +113,13 @@ type twin struct {
 	env  Env
 }
 
-// Item is one thing the profile holds, for With.
+// Item is one thing the profile holds.
 type Item struct {
 	Name string
 	Tags map[string]string
+	// In is what holds it, like an ECS service's cluster. Its environment
+	// words count after the name's.
+	In string
 }
 
 // With is s knowing the profile's other things, so a plain name can be
@@ -126,7 +130,7 @@ func (s Sorter) With(items ...Item) Sorter {
 		twins[k] = v
 	}
 	for _, it := range items {
-		p := s.place(it.Name, it.Tags)
+		p := s.place(it)
 		if p.Product == "" || p.Env.Name == "" || p.Env.Prod() {
 			continue
 		}
@@ -158,7 +162,12 @@ func Words(name string) []string {
 
 // Place says where a thing with this name and these tags goes.
 func (s Sorter) Place(name string, tags map[string]string) Place {
-	p := s.place(name, tags)
+	return s.PlaceItem(Item{Name: name, Tags: tags})
+}
+
+// PlaceItem says where it goes.
+func (s Sorter) PlaceItem(it Item) Place {
+	p := s.place(it)
 	if p.Env.Name != "" {
 		return p
 	}
@@ -168,21 +177,53 @@ func (s Sorter) Place(name string, tags map[string]string) Place {
 			return p
 		}
 	}
-	if t, ok := s.twins[p.Product]; ok && p.Product != "" {
-		p.Env = Env{Name: "production", Kind: KindProd}
-		if e, ok := s.envWord("production"); ok {
-			p.Env = e // the config's own name for it, like live
-		}
-		p.EnvFrom = "guess (" + t.name + " is " + t.env.Name + ")"
+	if e, from, ok := s.GuessFor(p.Product); ok {
+		p.Env, p.EnvFrom = e, from
 	}
 	return p
+}
+
+// GuessFor is the guess for a thing of product that says no environment:
+// production, when another thing of the product is in staging or dev.
+func (s Sorter) GuessFor(product string) (Env, string, bool) {
+	t, ok := s.twins[product]
+	if !ok || product == "" {
+		return Env{}, "", false
+	}
+	e := Env{Name: "production", Kind: KindProd}
+	if ce, ok := s.envWord("production"); ok {
+		e = ce // the config's own name for it, like live
+	}
+	return e, "guess (" + t.name + " is " + t.env.Name + ")", true
+}
+
+// Bare is a name without its environment words: storefront-staging-api
+// is storefront-api.
+func (s Sorter) Bare(name string) string {
+	var out []string
+	for _, w := range Words(name) {
+		if _, ok := s.envWord(w); !ok {
+			out = append(out, w)
+		}
+	}
+	if len(out) == 0 {
+		return name
+	}
+	return strings.Join(out, "-")
+}
+
+// Mentions reports whether a name has the product's words in it, in
+// order: storefront-ecs-service mentions storefront.
+func Mentions(name, product string) bool {
+	return product != "" && indexRun(Words(name), Words(product)) >= 0
 }
 
 // Guessed reports whether p's environment is a guess.
 func (p Place) Guessed() bool { return strings.HasPrefix(p.EnvFrom, "guess") }
 
-// place is Place without the defaults.
-func (s Sorter) place(name string, tags map[string]string) Place {
+// place is PlaceItem without the defaults.
+func (s Sorter) place(it Item) Place {
+	name, tags := it.Name, it.Tags
 	var p Place
 	words := Words(name)
 	// The words left once environment words are taken out.
@@ -219,6 +260,14 @@ func (s Sorter) place(name string, tags map[string]string) Place {
 				env  Env
 				from string
 			}{e, "name"})
+		}
+	}
+	for _, w := range Words(it.In) {
+		if e, ok := s.envWord(w); ok {
+			found = append(found, struct {
+				env  Env
+				from string
+			}{e, "cluster"})
 		}
 	}
 	if e, ok := s.ProfileEnv(); ok {

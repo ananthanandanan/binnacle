@@ -112,6 +112,7 @@ type App struct {
 	cfg         groups.Config        // the .binnacle.yaml, if any
 	grp         groupsView           // :groups
 	sorted      *sortCache           // the last Sorter made, shared by copies of App
+	side        sideData             // databases and stacks for the Service screen's product
 	// readSecret reads a secret for the Wiring check (v on the diff).
 	readSecret secrets.ReadFunc
 	help       bool        // showing the keys for the current screen
@@ -322,6 +323,12 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case changesMsg:
 		if a.screen == screenChanges && msg.gen == a.chg.gen {
 			a = a.loadedChanges(msg)
+		}
+		return a, nil
+
+	case sideMsg:
+		if msg.key == a.side.key {
+			a.side.dbs, a.side.stacks, a.side.loading = msg.dbs, msg.stacks, false
 		}
 		return a, nil
 
