@@ -532,9 +532,9 @@ func (a App) resourceDetail(i, width int) []string {
 			add(fmt.Sprintf("Address %s:%d", d.Hosts[0], d.Port))
 		}
 		if users := a.usedBy(i); len(users) > 0 {
-			add("Used by " + names(users) + " (its address is in their settings)")
+			add("Used by " + names(users) + hintStyle.Render(" (address in plain settings; one read from a secret does not show)"))
 		} else {
-			out = append(out, hintStyle.Render(ansi.Truncate("No service's plain settings name its address. A secret may hold it.", width, "…")))
+			out = append(out, hintStyle.Render(ansi.Truncate("No service's plain settings name its address. Services may read it from a secret, which is not looked in.", width, "…")))
 		}
 	case resSecrets:
 		s := v.secrets[i]

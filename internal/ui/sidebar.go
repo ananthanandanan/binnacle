@@ -396,10 +396,12 @@ func (a App) previewLines(it sideItem, width int) []string {
 			}
 		}
 		if len(users) == 0 {
-			add("  No service's plain settings name its address. A secret may hold it.", hintStyle)
+			add("  No service's plain settings name its address.", hintStyle)
 		} else {
 			add("  " + names(users))
 		}
+		out = append(out, "")
+		add("Found by its address in plain settings. A service that reads the address from a secret (like AWS's standard database secret) does not show here.", hintStyle)
 	case 2:
 		st, found := a.findStack(it.name)
 		out = append(out, boldStyle.Render(it.name)+"  "+env, "CloudFormation stack")
