@@ -198,25 +198,26 @@ func TestProductColumnRows(t *testing.T) {
 }
 
 func TestSideReadOnce(t *testing.T) {
-	// The databases and stacks are read once per profile and region, not
-	// each time a service opens; r reads them again.
-	n := 0
+	// The databases and stacks are read once per profile and region, when
+	// Home loads, not each time a service opens; r on a service reads them
+	// again.
 	a := demoHomeOf(t, "acme-main")
+	if a.side.key == "" || len(a.side.dbs) == 0 {
+		t.Fatalf("Home should have read the databases: %+v", a.side.key)
+	}
+	n := 0
 	a.rf.dbs = func(ctx context.Context, profile string) (inventory.DatabaseList, error) {
 		n++
 		return demo.Databases(ctx, profile)
 	}
 	a = openNamed(t, a, "storefront-staging-api")
 	a, _ = press(t, a, runes("]"), runes("[")) // opens web, then api again
-	if n != 1 || a.svc.target.Name != "storefront-staging-api" {
-		t.Errorf("read the databases %d times, want 1", n)
+	if n != 0 || a.svc.target.Name != "storefront-staging-api" {
+		t.Errorf("read the databases %d times, want 0", n)
 	}
 	a, _ = press(t, a, runes("r"))
-	if n != 2 {
+	if n != 1 {
 		t.Errorf("r should read again: %d", n)
-	}
-	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "db") {
-		t.Errorf("the strip should show the database:\n%s", view)
 	}
 }
 

@@ -52,7 +52,7 @@ and Ledger.
 
 | # | Screen | The question it answers | Needs the config file? |
 |---|---|---|---|
-| 1 | Home | Is everything up? Status, last deploy, and commit per service and environment, plus a "needs attention" list. | No. Grouping into products does. |
+| 1 | Home | Is everything up? With more than one environment, a grid: a row per product, a column per environment, each cell its parts with their state and the newest version and age (`←→` environment, `enter` open, `tab` the plain list). Below or, when it fits at 120 columns or more, beside it: Needs attention, with services in trouble, the risks from the free database and stack reads, and the month's cost if read. "Read at" shows when. | No. Tags, names, or the config file sort the grid. |
 | 2 | Service | What is this service doing? Tasks, deployment, health check, image, size, URL, stack. Its product's other services and databases, by environment, as a column on the left (100 columns or wider, adding stacks and secret counts) or a line at the top; databases and stacks are read once per profile and region, free; `[` and `]` move through its rows and the right side follows (a service opens; a database, stack, or the secrets show their details, secrets as names and keys only, one from another environment marked); `enter` opens that row's list with it picked, and `esc` comes back. A **Command behind this** box shows the AWS CLI calls the tool made, so every answer can be checked and the commands learned. | No |
 | 3 | Logs | Why did that request fail? Live logs with a filter, a jump to all lines of one request, and a jump to the same time in the other environment. | No |
 | 4 | Deploy watch | I pushed. Did it land? `w` on an ECS service follows the rollout step by step: the new version and its image, new tasks starting, the load balancer's health checks (`elasticloadbalancing:DescribeTargetHealth`), the old version stopping, and done or failed with AWS's reason. It reads again every 5 seconds until the deploy ends. Later: the CI run, image push, and stack update before it, App Runner, and a notice when done. | No |
@@ -173,8 +173,8 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
    `:databases`, `:secrets`, and the Links section on the Service screen), map view, Amplify.
 4. Who changed what (CloudTrail), then risks and cost. (Built.)
 4b. Products and environments: tags, names, the config file, the top bar badge, `:groups`.
-   (Built.) The Service screen's product column or line, with `[` `]`. (Built.) Next: a Home grid
-   of products by environment.
+   (Built.) The Service screen's product column or line, with `[` `]`. (Built.) The Home grid of
+   products by environment, with risks in Needs attention. (Built.)
 5. Maybe: safe actions on non-production only, with confirmation.
 
 ## Look before building

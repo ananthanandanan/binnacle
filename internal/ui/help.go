@@ -18,8 +18,9 @@ type helpKey struct{ key, does string }
 // not here: its list has its own ? help.
 var helpFor = map[screen][]helpKey{
 	screenHome: {
-		{"↑ ↓  k j", "move"},
-		{"g  G", "first, last service"},
+		{"↑ ↓  k j", "move (g G: first, last)"},
+		{"← →  e", "on the grid: the next environment"},
+		{"tab", "switch between the products grid and the service list"},
 		{"/", "filter: show only services with this text"},
 		{"enter", "open the service"},
 		{"r", "read the account and services again from AWS"},

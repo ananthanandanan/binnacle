@@ -41,7 +41,7 @@ func (a App) sorter() groups.Sorter {
 		items = append(items, groups.Item{Name: d.ID, Tags: d.Tags})
 	}
 	var key strings.Builder
-	key.WriteString(a.profile.Name + "\x00" + a.cfg.Path)
+	key.WriteString(a.profile.Name + "\x00" + fmt.Sprintf("%+v", a.cfg))
 	for _, it := range items {
 		key.WriteString("\x00" + it.Name + "@" + it.In)
 		for _, k := range slices.Sorted(maps.Keys(it.Tags)) {

@@ -25,6 +25,12 @@ long AWS CLI commands or walls of JSON.
   [`docs/config.md`](docs/config.md).
 - Show ECS and App Runner services with their status, last deploy, image tag (often the commit),
   logs, and settings.
+- See every product in every environment at once: when a profile holds more than one environment,
+  Home opens on a grid, a row for each product and a column for each environment, each cell with
+  its parts and their state (`● api 1/1 ● web ● db`), then the newest version and its age. `←→`
+  pick an environment, `enter` opens it, and `tab` switches to the plain list. Needs attention
+  adds the risks found in the databases and stacks (free calls), and this month's cost if you
+  read it. At 120 columns or more it sits beside the grid when everything fits.
 - Show a service's product next to it: its other services and databases, by environment
   (`storefront · STAGING [api] web db · PRODUCTION api web db`). On a screen 100 columns or wider
   it is a column on the left, which also lists the product's stacks with their health and how

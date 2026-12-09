@@ -239,6 +239,18 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case servicesMsg:
 		if a.screen == screenHome && msg.profile == a.profile.Name && msg.region == a.region {
 			a.home = a.home.loaded(msg)
+			if msg.err == nil {
+				envs := 0
+				for _, e := range a.homeEnvs() {
+					if e != unknownEnv {
+						envs++
+					}
+				}
+				a.home = a.home.useGrid(envs)
+				// The databases and stacks, for the grid's db parts and
+				// Needs attention. Free calls, once per profile and region.
+				return a.sideCmd(false)
+			}
 		}
 		return a, nil
 

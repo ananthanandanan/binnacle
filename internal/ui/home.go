@@ -25,6 +25,7 @@ type home struct {
 	filter    string // only rows containing this text are shown
 	filtering bool   // typing into the filter
 	note      string // a one-line message
+	grid      gridView
 }
 
 // servicesMsg is the answer to a list, for one profile.
@@ -36,7 +37,9 @@ type servicesMsg struct {
 }
 
 // reset clears the list, keeping how it is read.
-func (h home) reset() home { return home{list: h.list} }
+func (h home) reset() home {
+	return home{list: h.list, grid: gridView{on: h.grid.on, chosen: h.grid.chosen}}
+}
 
 // listCmd reads the services in the background. The answer comes back to
 // Update as a servicesMsg. fresh skips answers kept in the cache.
@@ -103,6 +106,19 @@ func (a App) updateHome(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 
+	if msg.String() == "tab" {
+		h.grid.on, h.grid.chosen = !h.grid.on, true
+		return a, nil
+	}
+	if h.grid.on && a.ident.err == nil && !h.loading && h.err == nil {
+		app, cmd, ok := a.updateGrid(msg)
+		if ok {
+			return app, cmd
+		}
+		a = app // the grid may have handed over to the list
+		h = &a.home
+	}
+
 	rows := len(h.visible())
 	switch msg.String() {
 	case "q":
@@ -152,6 +168,9 @@ func (a App) homeBody() string {
 		return "Reading services…\n\n" + hintStyle.Render(keys)
 	case a.home.err != nil:
 		return errorText(a.home.err) + "\n\n" + hintStyle.Render("r try again · "+keys)
+	}
+	if a.home.grid.on && !a.home.filtering && a.home.filter == "" {
+		return a.gridScreen()
 	}
 	return a.serviceScreen()
 }
@@ -212,6 +231,9 @@ func (a App) serviceScreen() string {
 		below.WriteString("\n" + h.note + "\n")
 	}
 	keys := "↑↓ move · / filter · enter open · r refresh · esc profiles · ? help · q quit"
+	if len(a.homeEnvs()) > 1 {
+		keys = "↑↓ move · / filter · enter open · tab grid · r refresh · esc profiles · ? help"
+	}
 	if h.filtering {
 		keys = "type to filter · enter keep filter · esc clear"
 	}
