@@ -111,6 +111,7 @@ type App struct {
 	costs       map[string]costState // cost read for each profile, kept until quit
 	cfg         groups.Config        // the .binnacle.yaml, if any
 	grp         groupsView           // :groups
+	sorted      *sortCache           // the last Sorter made, shared by copies of App
 	// readSecret reads a secret for the Wiring check (v on the diff).
 	readSecret secrets.ReadFunc
 	help       bool        // showing the keys for the current screen
@@ -131,7 +132,7 @@ func barStyle(isDark bool) lipgloss.Style {
 // NewApp starts on the profile picker.
 func NewApp(profiles []awsprofile.Profile) App {
 	// Assume a dark terminal until the terminal tells us its background.
-	return App{screen: screenPicker, picker: newPickerList(profiles, true), isDark: true}
+	return App{screen: screenPicker, picker: newPickerList(profiles, true), isDark: true, sorted: &sortCache{}}
 }
 
 // WithLookup sets how the app finds the account of a profile. main passes

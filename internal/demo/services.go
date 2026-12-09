@@ -40,7 +40,8 @@ var services = map[string][]demoService{
 	},
 	// One account, two environments. The names follow the usual pattern in
 	// a few word orders; ledger-worker says its environment only in its
-	// tags, and reports says none at all.
+	// tags; ledger-web is plain, as production names often are, next to
+	// ledger-web-staging; and reports says none at all.
 	"acme-main": {
 		{inventory.KindECS, "storefront-staging-api", inventory.StateOK, 1, 1, 2 * time.Hour, "storefront-staging-api:55"},
 		{inventory.KindECS, "storefront-prod-api", inventory.StateOK, 2, 2, 11 * 24 * time.Hour, "storefront-prod-api:52"},
@@ -49,6 +50,8 @@ var services = map[string][]demoService{
 		{inventory.KindECS, "ledger-worker", inventory.StateOK, 1, 1, 3 * 24 * time.Hour, "ledger-worker:9"},
 		{inventory.KindAppRunner, "storefront-staging-web", inventory.StateOK, -1, -1, 2 * time.Hour, ""},
 		{inventory.KindAppRunner, "storefront-prod-web", inventory.StateOK, -1, -1, 11 * 24 * time.Hour, ""},
+		{inventory.KindAppRunner, "ledger-web-staging", inventory.StateOK, -1, -1, 5 * time.Hour, ""},
+		{inventory.KindAppRunner, "ledger-web", inventory.StateOK, -1, -1, 3 * 24 * time.Hour, ""},
 		{inventory.KindAppRunner, "reports", inventory.StatePaused, -1, -1, 30 * 24 * time.Hour, ""},
 	},
 	"acme-prod": {

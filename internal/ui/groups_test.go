@@ -170,3 +170,43 @@ func TestProductionByNameInOneAccount(t *testing.T) {
 		t.Errorf("only production's change should be red:\nprod: %q\nstaging: %q", prodRow, stagingRow)
 	}
 }
+
+func TestGuessAndUnknownBadge(t *testing.T) {
+	// reports says no environment, so Home's bar ends with "?": the
+	// badges never look complete when they are not.
+	a := demoHomeOf(t, "acme-main")
+	if bar := strings.TrimSpace(topLine(a)); !strings.HasSuffix(bar, "PRODUCTION   ?") {
+		t.Errorf("Home should end with a ? badge: %q", bar)
+	}
+	// ledger-web is plain, next to ledger-web-staging: guessed production.
+	s := openNamed(t, demoHomeOf(t, "acme-main"), "ledger-web")
+	if bar := strings.TrimSpace(topLine(s)); !strings.HasSuffix(bar, "PRODUCTION") {
+		t.Errorf("ledger-web should be guessed production: %q", bar)
+	}
+	// :groups says it is a guess, and how to be sure.
+	g := typePalette(t, demoHomeOf(t, "acme-main"), "groups")
+	view := ansi.Strip(g.View().Content)
+	if !strings.Contains(view, "ledger-web               ledger      production  web     guess, see below") {
+		t.Errorf(":groups should mark the guess:\n%s", view)
+	}
+	for g.home.snap.Services[g.grp.cursor].Name != "ledger-web" {
+		g, _ = press(t, g, down)
+	}
+	view = strings.Join(strings.Fields(ansi.Strip(g.View().Content)), " ")
+	for _, want := range []string{"environment from guess (ledger-web-staging is staging)", "unmarked: production"} {
+		if !strings.Contains(view, want) {
+			t.Errorf(":groups should say %q:\n%s", want, view)
+		}
+	}
+	checkFits(t, "groups with a guess", g.View().Content)
+
+	// With "unmarked: production", reports is production and the ? goes.
+	cfg, err := groups.Parse([]byte("unmarked: production\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a = demoHomeOf(t, "acme-main").WithConfig(cfg)
+	if bar := topLine(a); strings.Contains(bar, "?") {
+		t.Errorf("with unmarked, no ? badge: %q", bar)
+	}
+}

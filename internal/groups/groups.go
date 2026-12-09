@@ -13,6 +13,13 @@
 // environment is production. A production service shown as staging is the
 // one mistake this must never make.
 //
+// When none of them gives an environment, two defaults follow, in order:
+//
+//  5. the config file's "unmarked" environment
+//  6. a guess: production, when another thing of the same product is in
+//     staging or dev. Many teams add -staging to staging names and leave
+//     production's plain, and guessing production is the safe mistake.
+//
 // It only reads names and tags. Nothing in it is about one company's setup.
 package groups
 
@@ -94,6 +101,41 @@ type Place struct {
 type Sorter struct {
 	cfg     Config
 	profile string
+	// twins are, by product, a thing of that product in a non-production
+	// environment: the reason to guess that a plain name is production.
+	twins map[string]twin
+}
+
+// twin is a thing found in a non-production environment.
+type twin struct {
+	name string
+	env  Env
+}
+
+// Item is one thing the profile holds, for With.
+type Item struct {
+	Name string
+	Tags map[string]string
+}
+
+// With is s knowing the profile's other things, so a plain name can be
+// guessed to be production when the same product is also in staging.
+func (s Sorter) With(items ...Item) Sorter {
+	twins := make(map[string]twin, len(s.twins))
+	for k, v := range s.twins {
+		twins[k] = v
+	}
+	for _, it := range items {
+		p := s.place(it.Name, it.Tags)
+		if p.Product == "" || p.Env.Name == "" || p.Env.Prod() {
+			continue
+		}
+		if _, ok := twins[p.Product]; !ok {
+			twins[p.Product] = twin{it.Name, p.Env}
+		}
+	}
+	s.twins = twins
+	return s
 }
 
 // New makes a Sorter for things read with profile.
@@ -116,6 +158,31 @@ func Words(name string) []string {
 
 // Place says where a thing with this name and these tags goes.
 func (s Sorter) Place(name string, tags map[string]string) Place {
+	p := s.place(name, tags)
+	if p.Env.Name != "" {
+		return p
+	}
+	if s.cfg.Unmarked != "" {
+		if e, ok := s.envWord(strings.ToLower(s.cfg.Unmarked)); ok {
+			p.Env, p.EnvFrom = e, "config unmarked"
+			return p
+		}
+	}
+	if t, ok := s.twins[p.Product]; ok && p.Product != "" {
+		p.Env = Env{Name: "production", Kind: KindProd}
+		if e, ok := s.envWord("production"); ok {
+			p.Env = e // the config's own name for it, like live
+		}
+		p.EnvFrom = "guess (" + t.name + " is " + t.env.Name + ")"
+	}
+	return p
+}
+
+// Guessed reports whether p's environment is a guess.
+func (p Place) Guessed() bool { return strings.HasPrefix(p.EnvFrom, "guess") }
+
+// place is Place without the defaults.
+func (s Sorter) place(name string, tags map[string]string) Place {
 	var p Place
 	words := Words(name)
 	// The words left once environment words are taken out.

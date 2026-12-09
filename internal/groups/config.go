@@ -29,6 +29,9 @@ type Config struct {
 	Parts []Rule `yaml:"parts"`
 	// Tags are more tag keys to read, before the usual ones.
 	Tags TagKeys `yaml:"tags"`
+	// Unmarked is the environment of a thing whose config, tags, name, and
+	// profile say none, like "production" when only staging names say so.
+	Unmarked string `yaml:"unmarked"`
 
 	// Path is where the config was read from; "" when there is none.
 	Path string `yaml:"-"`
@@ -109,6 +112,13 @@ func Parse(data []byte) (Config, error) {
 
 // check finds mistakes that YAML itself allows.
 func (c Config) check() error {
+	if u := strings.ToLower(strings.TrimSpace(c.Unmarked)); u != "" {
+		if _, ok := c.envForWord(u); !ok {
+			if _, ok := envWords[u]; !ok {
+				return fmt.Errorf("unmarked: %q is not an environment: use one listed under environments, or a usual word like production, staging, or dev", c.Unmarked)
+			}
+		}
+	}
 	seen := map[string]bool{}
 	for i, e := range c.Environments {
 		if strings.TrimSpace(e.Name) == "" {

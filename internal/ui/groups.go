@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -20,9 +21,42 @@ func (a App) WithConfig(cfg groups.Config) App {
 	return a
 }
 
+// sortCache keeps the last Sorter made, since the screens sort every row on
+// every redraw.
+type sortCache struct {
+	key string
+	s   groups.Sorter
+}
+
 // sorter sorts the current profile's things into products and
-// environments.
-func (a App) sorter() groups.Sorter { return groups.New(a.cfg, a.profile.Name) }
+// environments. It knows Home's services and any databases read, so a
+// plain name can be guessed to be production when the same product is in
+// staging.
+func (a App) sorter() groups.Sorter {
+	var items []groups.Item
+	for _, s := range a.home.snap.Services {
+		items = append(items, groups.Item{Name: s.Name, Tags: s.Tags})
+	}
+	for _, d := range a.res.dbs {
+		items = append(items, groups.Item{Name: d.ID, Tags: d.Tags})
+	}
+	var key strings.Builder
+	key.WriteString(a.profile.Name + "\x00" + a.cfg.Path)
+	for _, it := range items {
+		key.WriteString("\x00" + it.Name)
+		for _, k := range slices.Sorted(maps.Keys(it.Tags)) {
+			key.WriteString("\x01" + k + "=" + it.Tags[k])
+		}
+	}
+	if a.sorted != nil && a.sorted.key == key.String() && a.sorted.key != "" {
+		return a.sorted.s
+	}
+	s := groups.New(a.cfg, a.profile.Name).With(items...)
+	if a.sorted != nil {
+		a.sorted.key, a.sorted.s = key.String(), s
+	}
+	return s
+}
 
 // placeOf is where a service goes.
 func (a App) placeOf(s inventory.Service) groups.Place {
@@ -46,9 +80,12 @@ func (a App) profileProd() bool {
 func (a App) homeEnvs() []groups.Env {
 	s := a.sorter()
 	var out []groups.Env
+	unknown := false
 	for _, svc := range a.home.snap.Services {
 		e := s.Place(svc.Name, svc.Tags).Env
-		if e.Name != "" && !slices.Contains(out, e) {
+		if e.Name == "" {
+			unknown = true
+		} else if !slices.Contains(out, e) {
 			out = append(out, e)
 		}
 	}
@@ -56,10 +93,18 @@ func (a App) homeEnvs() []groups.Env {
 		if e, ok := s.ProfileEnv(); ok {
 			out = append(out, e)
 		}
+		return out
 	}
 	slices.SortStableFunc(out, func(x, y groups.Env) int { return s.Rank(x) - s.Rank(y) })
+	// Some services say no environment: never let the bar look complete.
+	if unknown {
+		out = append(out, unknownEnv)
+	}
 	return out
 }
+
+// unknownEnv is the badge for services whose environment is not known.
+var unknownEnv = groups.Env{Name: "?", Kind: groups.KindUnknown}
 
 // screenEnvs are the environments the top bar shows: the open service's on
 // the screens about one service, else every one on Home.
@@ -190,7 +235,16 @@ func (a App) groupsBody() string {
 		if p.Part != "" {
 			why = append(why, "part from "+p.PartFrom)
 		}
-		below = append(below, "", ansi.Truncate(boldStyle.Render(s.Name)+hintStyle.Render(" · "+strings.Join(why, " · ")), width, "…"))
+		wrapped := strings.Split(ansi.Wordwrap(s.Name+" · "+strings.Join(why, " · "), width, ""), "\n")
+		below = append(below, "")
+		for i, l := range wrapped {
+			if i == 0 && strings.HasPrefix(l, s.Name) {
+				l = boldStyle.Render(s.Name) + hintStyle.Render(l[len(s.Name):])
+			} else {
+				l = hintStyle.Render(l)
+			}
+			below = append(below, l)
+		}
 		if len(s.Tags) > 0 {
 			var keys []string
 			for k := range s.Tags {
@@ -204,7 +258,11 @@ func (a App) groupsBody() string {
 			below = append(below, hintStyle.Render(ansi.Truncate("Tags: "+strings.Join(tags, ", "), width, "…")))
 		}
 	}
-	below = append(below, strings.Split(hintStyle.Render(ansi.Wordwrap("Wrong? Tag it in AWS (Environment, Application, Component) or add a rule to "+groups.FileName+": see docs/config.md.", width, "")), "\n")...)
+	fix := "Wrong? Tag it in AWS (Environment, Application, Component) or add a rule to " + groups.FileName + ": see docs/config.md."
+	if len(services) > 0 && a.placeOf(services[min(v.cursor, len(services)-1)]).Guessed() {
+		fix = "A guess: the same product is in staging, and production names are often plain. To be sure, tag it Environment=production, or set unmarked: production in " + groups.FileName + "."
+	}
+	below = append(below, strings.Split(hintStyle.Render(ansi.Wordwrap(fix, width, "")), "\n")...)
 	below = append(below, "", hintStyle.Render(ansi.Truncate("enter open service · esc back · ? help · q quit", width, "…")))
 
 	var b strings.Builder
@@ -218,6 +276,9 @@ func (a App) groupsBody() string {
 			p := a.placeOf(s)
 			from := p.EnvFrom
 			from, _, _ = strings.Cut(from, " (")
+			if p.Guessed() {
+				from = "guess, see below"
+			}
 			rows = append(rows, []string{s.Name, orDash(p.Product), a.envText(p.Env), orDash(p.Part), orDash(from)})
 		}
 		room := max(2, a.height-1-2-3-1-lipglossHeight(below)) // top bar, padding, title lines, header

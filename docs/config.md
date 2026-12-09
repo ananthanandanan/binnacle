@@ -36,6 +36,21 @@ It reads these, in this order, and uses the first that says something:
 | 3 | Words in the name | `storefront-prod-api` |
 | 4 | The profile's name | `acme-staging` |
 
+When none of these says anything, two defaults follow:
+
+| Order | Source | Example |
+| --- | --- | --- |
+| 5 | `unmarked:` in your config file | `unmarked: production` |
+| 6 | A guess | `storefront` is production, because `storefront-staging` is staging |
+
+The guess: when another service or database of the same product is in staging or dev, a name
+that says nothing is guessed to be production. Many teams add `-staging` to staging's names and
+leave production's plain. `:groups` marks each guess, and says how to make it sure. Guessing
+production is the safe mistake: something shown red that need not be.
+
+A service that still has no environment gets none. Home's top bar then adds a grey `?` badge, so
+STAGING alone never shows for an account that also holds services it could not sort.
+
 **Production always wins.** If any source says production, it is production, even when an
 earlier source says something else. A service named `storefront-prod-api` with a wrong
 `Environment=staging` tag shows as production, and `:groups` says why. Showing a production
@@ -98,7 +113,12 @@ tags:                # more tag keys to read, before the usual ones
   environment: [deploy-env]
   product: [service-group]
   part: [layer]
+
+unmarked: production # for names, tags, and profiles that say no environment
 ```
+
+`unmarked` takes an environment listed under `environments`, or a usual word like `production`,
+`staging`, or `dev`.
 
 An environment's `name` also counts as one of its words. An environment you add that is not
 `production: true` keeps its usual color when its name is a known word (`staging` stays amber),
@@ -132,7 +152,23 @@ environments:
     profiles: [acme-live]
 ```
 
-### 3. Environments are in tags, not names
+### 3. Staging has a suffix, production has none
+
+```
+storefront-staging   storefront
+helpdesk-staging     helpdesk
+mailer
+```
+
+With no config file, `storefront` and `helpdesk` are guessed to be production, since their
+staging twins exist. `mailer` has no twin, so it gets no environment, and Home shows a `?`
+badge. To make every plain name production:
+
+```yaml
+unmarked: production
+```
+
+### 4. Environments are in tags, not names
 
 Tag each service, as AWS's tagging guide suggests:
 
@@ -150,7 +186,7 @@ tags:
   product: [service-group]
 ```
 
-### 4. Your own word for production
+### 5. Your own word for production
 
 Services named `storefront-live-api`:
 
@@ -163,7 +199,7 @@ environments:
 
 `live` now shows as a red LIVE badge. The badges show in the order of this list.
 
-### 5. A product with several names
+### 6. A product with several names
 
 The web app is `shop-web`, but the API is `storefront-api`:
 
@@ -176,7 +212,7 @@ products:
 A product name with more than one word works too: `words: [customer-portal]` matches
 `customer-portal-staging-api`.
 
-### 6. Shared secrets between environments
+### 7. Shared secrets between environments
 
 Binnacle reads which secrets each service uses from AWS, so this needs no config. The Service
 screen lists a service's secrets, `:secrets` shows which services share one, and `d` (Settings
@@ -189,4 +225,5 @@ binnacle --config ./.binnacle.yaml
 ```
 
 Then type `:groups`. The top of the screen says which config file is used. The **ENV FROM**
-column says where each environment came from: `config`, `tag Environment`, `name`, or `profile`.
+column says where each environment came from: `config`, `tag Environment`, `name`, `profile`,
+`config unmarked`, or `guess`.

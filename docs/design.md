@@ -36,9 +36,12 @@ Binnacle is a general tool. Nothing about any one company's setup is in the code
   by AWS tags (`Environment`, `Application`, `Component`), then the words in their names
   (`storefront-prod-api`), then the profile's name. The file adds a team's own words, like `live`
   for production, and products whose names differ. If any source says production, it is
-  production. See [`config.md`](config.md) for the keys and examples.
+  production. When nothing says, `unmarked:` in the file decides, or else a plain name whose
+  product is also in staging is guessed to be production (production names are often plain). See
+  [`config.md`](config.md) for the keys and examples.
 - **Environment badge.** The top bar ends with the environment: red PRODUCTION, amber STAGING,
-  green DEV, blue for a team's own, grey for an unknown tag value. On a service's screens it is that
+  green DEV, blue for a team's own, grey for an unknown tag value, and a grey `?` when some
+  services on Home have no environment, so the bar never looks complete when it is not. On a service's screens it is that
   service's; elsewhere, every environment found on Home. One profile may hold several environments.
 
 ## Screens and use cases

@@ -18,7 +18,9 @@ long AWS CLI commands or walls of JSON.
   (`storefront-staging-api` and `storefront-prod-api` side by side): Home shows every environment
   it found, and a service's screens show only its own. Binnacle reads the environment from AWS tags
   (`Environment`, `Application`, `Component`), then from the words in the name, then from the
-  profile's name. If any of them says production, it is production. `:groups` shows how each
+  profile's name. If any of them says production, it is production. A plain name next to a
+  `-staging` twin (`storefront` and `storefront-staging`) is guessed to be production, and a grey
+  `?` badge shows when some services say no environment. `:groups` shows how each
   service was sorted, and why. Most setups need no config; for your own words, like `live`, see
   [`docs/config.md`](docs/config.md).
 - Show ECS and App Runner services with their status, last deploy, image tag (often the commit),

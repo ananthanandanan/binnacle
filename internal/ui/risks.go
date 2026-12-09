@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ananthanandanan/binnacle/internal/cost"
+	"github.com/ananthanandanan/binnacle/internal/groups"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/risks"
 )
@@ -89,7 +90,8 @@ func (a App) openRisks(tab int) (App, tea.Cmd) {
 	a.screen = screenRisks
 	a.rk = risksView{gen: a.rk.gen + 1, tab: tab, loading: true}
 	gen, profile, pin, rf, scans := a.rk.gen, a.profile.Name, a.pin(), a.rf, a.readScans
-	in := risks.Input{Account: a.ident.id.Account, Prod: a.isProd, Services: a.home.snap.Services}
+	in := risks.Input{Account: a.ident.id.Account, Services: a.home.snap.Services}
+	srt := a.sorter()
 	return a, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
@@ -119,6 +121,12 @@ func (a App) openRisks(tab int) (App, tea.Cmd) {
 			wg.Go(func() { in.Scans, scErr = scans(ctx, profile, images) })
 		}
 		wg.Wait()
+		// The databases read here help guess which plain names are
+		// production.
+		for _, d := range in.Databases {
+			srt = srt.With(groups.Item{Name: d.ID, Tags: d.Tags})
+		}
+		in.Prod = func(name string, tags map[string]string) bool { return srt.Place(name, tags).Env.Prod() }
 		msg := risksMsg{gen: gen, images: images, problems: dbProblems}
 		if rf.dbs == nil && rf.stacks == nil && scans == nil {
 			msg.err = errNoAWS

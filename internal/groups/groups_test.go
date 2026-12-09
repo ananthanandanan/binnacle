@@ -171,3 +171,67 @@ func TestFind(t *testing.T) {
 		t.Error("a --config path that is missing is an error")
 	}
 }
+
+func TestGuessFromStagingTwin(t *testing.T) {
+	// Staging names say staging; production's are plain.
+	s := New(Config{}, "acme-main").With(
+		Item{Name: "storefront-staging"}, Item{Name: "storefront"},
+		Item{Name: "ledger-api", Tags: map[string]string{"Environment": "staging"}},
+		Item{Name: "reports"},
+	)
+	for name, want := range map[string]string{
+		"storefront":       "production guess (storefront-staging is staging)",
+		"storefront-web":   "production guess (storefront-staging is staging)", // same product, other part
+		"ledger":           "production guess (ledger-api is staging)",
+		"storefront-stage": "staging name",
+		"reports":          " ", // no twin: no guess
+	} {
+		p := s.Place(name, nil)
+		if got := p.Env.Name + " " + p.EnvFrom; got != want {
+			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+	if !s.Place("storefront", nil).Guessed() || s.Place("storefront-staging", nil).Guessed() {
+		t.Error("Guessed should mark only the guess")
+	}
+	// The profile comes before the guess: in a staging profile, plain is staging.
+	s = New(Config{}, "acme-staging").With(Item{Name: "storefront-dev"})
+	if p := s.Place("storefront", nil); p.Env.Name != "staging" || p.EnvFrom != "profile" {
+		t.Errorf("the profile should win over a guess: %+v", p)
+	}
+	// With adds; it does not change the Sorter it was called on.
+	base := New(Config{}, "acme-main")
+	_ = base.With(Item{Name: "storefront-staging"})
+	if p := base.Place("storefront", nil); p.Env.Name != "" {
+		t.Errorf("With should not change its Sorter: %+v", p)
+	}
+}
+
+func TestUnmarked(t *testing.T) {
+	cfg, err := Parse([]byte("unmarked: production\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(cfg, "acme-main").With(Item{Name: "storefront-staging"})
+	for name, want := range map[string]string{
+		"mailer":             "production config unmarked",
+		"storefront":         "production config unmarked", // the setting comes before a guess
+		"storefront-staging": "staging name",
+	} {
+		p := s.Place(name, nil)
+		if got := p.Env.Name + " " + p.EnvFrom; got != want {
+			t.Errorf("%s: got %q, want %q", name, got, want)
+		}
+	}
+	// A config's own name works, and production's own word in it too.
+	cfg, err = Parse([]byte("unmarked: live\nenvironments:\n  - name: live\n    production: true\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := New(cfg, "x").Place("reports", nil); p.Env.Name != "live" || !p.Env.Prod() {
+		t.Errorf("unmarked live: %+v", p)
+	}
+	if _, err := Parse([]byte("unmarked: prodd\n")); err == nil || !strings.Contains(err.Error(), `unmarked: "prodd" is not an environment`) {
+		t.Errorf("a wrong unmarked should be an error: %v", err)
+	}
+}
