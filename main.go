@@ -16,6 +16,7 @@ import (
 	"github.com/ananthanandanan/binnacle/internal/changes"
 	"github.com/ananthanandanan/binnacle/internal/cost"
 	"github.com/ananthanandanan/binnacle/internal/demo"
+	"github.com/ananthanandanan/binnacle/internal/groups"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/logs"
 	"github.com/ananthanandanan/binnacle/internal/risks"
@@ -33,8 +34,9 @@ func main() {
 func run() error {
 	profileFlag := flag.String("profile", "", "AWS profile to use (otherwise AWS_PROFILE, otherwise a picker)")
 	demoFlag := flag.Bool("demo", false, "show made-up data; reads no AWS files and makes no AWS calls")
+	configFlag := flag.String("config", "", "the config file (otherwise ./"+groups.FileName+", then ~/"+groups.FileName+"); see docs/config.md")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Usage: binnacle [--profile NAME] [--demo]\n\n"+
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: binnacle [--profile NAME] [--config FILE] [--demo]\n\n"+
 			"Binnacle is a read-only terminal app for looking at an AWS account.\n\n")
 		flag.PrintDefaults()
 	}
@@ -45,7 +47,21 @@ func run() error {
 	}
 
 	if *demoFlag {
-		return runDemo(*profileFlag)
+		// The demo reads a config file only when one is named, so it shows
+		// the same thing everywhere.
+		var cfg groups.Config
+		if *configFlag != "" {
+			var err error
+			if cfg, err = groups.Load(*configFlag); err != nil {
+				return fmt.Errorf("reading the config file: %w", err)
+			}
+		}
+		return runDemo(*profileFlag, cfg)
+	}
+
+	cfg, err := groups.Find(*configFlag)
+	if err != nil {
+		return fmt.Errorf("reading the config file: %w\nSee docs/config.md for how it is written", err)
 	}
 
 	profiles, err := awsprofile.Load()
@@ -90,7 +106,7 @@ func run() error {
 		WithTasks(inventory.Tasks).WithRollout(inventory.ReadRollout).WithSecrets(secrets.Read).
 		WithStacks(inventory.Stacks, inventory.StackOf).WithDatabases(inventory.Databases).
 		WithSecretNames(inventory.SecretNames).WithChanges(changes.Read).
-		WithScans(risks.Scans).WithCost(cost.Read)
+		WithScans(risks.Scans).WithCost(cost.Read).WithConfig(cfg)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }
@@ -98,7 +114,7 @@ func run() error {
 // runDemo starts the app with made-up data. It never reads ~/.aws and never
 // calls AWS. AWS_PROFILE is ignored, since it names a real profile; --profile
 // can pick one of the demo profiles.
-func runDemo(profileFlag string) error {
+func runDemo(profileFlag string, cfg groups.Config) error {
 	profiles := demo.Profiles()
 	profile, ok, err := awsprofile.Choose(profiles, profileFlag, "")
 	if err != nil {
@@ -111,7 +127,7 @@ func runDemo(profileFlag string) error {
 	app = withCache(app, demo.Lookup, demo.List, demo.Detail).WithLogs(demo.Logs).WithDemo().
 		WithTasks(demo.Tasks).WithRollout(demo.Rollout).WithSecrets(demo.Secret).
 		WithStacks(demo.Stacks, demo.StackOf).WithDatabases(demo.Databases).WithSecretNames(demo.SecretNames).
-		WithChanges(demo.Changes).WithScans(demo.Scans).WithCost(demo.Cost)
+		WithChanges(demo.Changes).WithScans(demo.Scans).WithCost(demo.Cost).WithConfig(cfg)
 	_, err = tea.NewProgram(app).Run()
 	return err
 }

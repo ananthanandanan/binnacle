@@ -35,6 +35,7 @@ func (a App) paletteItems() []palette.Item {
 		{Kind: palette.Changes, Hint: "who changed what: CloudTrail's write actions"},
 		{Kind: palette.Risks, Hint: "what to fix: open databases, failed stacks, scans"},
 		{Kind: palette.Cost, Hint: "cost by AWS service; $0.01 a read, asks first"},
+		{Kind: palette.Groups, Hint: "how services are sorted into products and environments"},
 	}
 	for i, s := range a.home.snap.Services {
 		hint := string(s.Kind)
@@ -141,6 +142,8 @@ func (a App) runPalette(it palette.Item) (tea.Model, tea.Cmd) {
 		return a.openRisks(tabRisks)
 	case palette.Cost:
 		return a.openRisks(tabCost)
+	case palette.Groups:
+		return a.openGroups()
 	}
 	return a, nil
 }

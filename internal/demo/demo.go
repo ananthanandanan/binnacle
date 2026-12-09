@@ -23,6 +23,9 @@ var accounts = map[string]string{
 	"acme-dev":     "123456789012",
 	"acme-staging": "234567890123",
 	"acme-prod":    "345678901234",
+	// acme-main holds staging and production in one account, told apart by
+	// the services' names and tags.
+	"acme-main": "456789012345",
 }
 
 // Profiles returns the made-up profiles, in the order the picker shows them.
@@ -32,6 +35,7 @@ func Profiles() []awsprofile.Profile {
 		{Name: "acme-staging", Region: "eu-west-1", Kind: awsprofile.KindSSO},
 		{Name: "acme-prod", Region: "eu-west-1", Kind: awsprofile.KindSSO},
 		{Name: ExpiredProfile, Region: "us-east-1", Kind: awsprofile.KindSSO},
+		{Name: "acme-main", Region: "eu-west-1", Kind: awsprofile.KindSSO},
 	}
 }
 

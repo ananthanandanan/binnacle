@@ -132,3 +132,28 @@ func addAppRunnerImages(ctx context.Context, lim limiter, client *apprunner.Clie
 	})
 	return firstErr
 }
+
+// addAppRunnerTags reads each App Runner service's tags with
+// apprunner:ListTagsForResource, which is free. Tags only help sorting, so
+// a service whose tags cannot be read is left without them.
+func addAppRunnerTags(ctx context.Context, lim limiter, client *apprunner.Client, services []Service) {
+	_ = forEach(ctx, len(services), func(ctx context.Context, i int) error {
+		if services[i].Kind != KindAppRunner || services[i].ARN == "" {
+			return nil
+		}
+		var res *apprunner.ListTagsForResourceOutput
+		err := lim.do(ctx, func() (err error) {
+			res, err = client.ListTagsForResource(ctx, &apprunner.ListTagsForResourceInput{ResourceArn: aws.String(services[i].ARN)})
+			return err
+		})
+		if err != nil || len(res.Tags) == 0 {
+			return nil
+		}
+		tags := make(map[string]string, len(res.Tags))
+		for _, t := range res.Tags {
+			tags[aws.ToString(t.Key)] = aws.ToString(t.Value)
+		}
+		services[i].Tags = tags // each goroutine writes its own service
+		return nil
+	})
+}

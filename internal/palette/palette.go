@@ -25,6 +25,7 @@ const (
 	Changes               // who changed what: CloudTrail's write actions
 	Risks                 // what to fix
 	Cost                  // what the account costs
+	Groups                // how services are sorted into products and environments
 )
 
 // Item is one command. Name is what it acts on (a service, a profile, a
@@ -39,7 +40,7 @@ type Item struct {
 // Text is the item as the user sees it and types it, like
 // "profile acme-dev" or "home".
 func (i Item) Text() string {
-	word := [...]string{"home", "service", "profile", "region", "quit", "stacks", "databases", "secrets", "changes", "risks", "cost"}[i.Kind]
+	word := [...]string{"home", "service", "profile", "region", "quit", "stacks", "databases", "secrets", "changes", "risks", "cost", "groups"}[i.Kind]
 	if i.Name == "" {
 		return word
 	}

@@ -125,9 +125,20 @@ func TestTwinLogs(t *testing.T) {
 	if a.logs.profile != "acme-prod" {
 		t.Errorf("second t should open acme-prod, got %q", a.logs.profile)
 	}
+	// acme-main holds the same app as storefront-staging-api.
+	a, _ = press(t, a, runes("t"))
+	if a.logs.profile != "acme-main" {
+		t.Errorf("third t should open acme-main, got %q", a.logs.profile)
+	}
+	// It holds it twice, staging and production, so t stays there once
+	// more, then goes round.
+	a, _ = press(t, a, runes("t"))
+	if a.logs.profile != "acme-main" {
+		t.Errorf("fourth t should open acme-main's other one, got %q", a.logs.profile)
+	}
 	a, _ = press(t, a, runes("t"))
 	if a.logs.profile != "acme-dev" {
-		t.Errorf("third t should go round to acme-dev, got %q", a.logs.profile)
+		t.Errorf("fifth t should go round to acme-dev, got %q", a.logs.profile)
 	}
 
 	// esc goes back to staging's logs, following again.

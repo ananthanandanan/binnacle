@@ -24,6 +24,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sts v1.53.1
 	github.com/aws/smithy-go v1.29.0
 	github.com/charmbracelet/x/ansi v0.12.0
+	go.yaml.in/yaml/v3 v3.0.6
 )
 
 require (

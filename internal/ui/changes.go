@@ -333,7 +333,7 @@ func (a App) actionText(e changes.Event, prod bool) string {
 func (a App) changesBody() string {
 	v := a.chg
 	width := max(a.width, 20) - 4 // 4 is the body padding
-	prod := inventory.IsProduction(a.profile.Name)
+	prod := a.profileProd()
 	title := boldStyle.Render("Who changed what")
 	if v.service != "" {
 		title = boldStyle.Render("Changes to " + v.service)
@@ -408,7 +408,7 @@ func (a App) changesBody() string {
 	var rows [][]string
 	for _, i := range vis {
 		e := v.events[i]
-		rows = append(rows, []string{short(v.at, e.At), whoText(e), a.actionText(e, prod), a.resourceText(e)})
+		rows = append(rows, []string{short(v.at, e.At), whoText(e), a.actionText(e, prod || a.eventProd(e)), a.resourceText(e)})
 	}
 
 	var b strings.Builder
@@ -530,4 +530,11 @@ func (a App) eventBody(title string, width int) string {
 	}
 	b.WriteString("\n" + hintStyle.Render(ansi.Truncate(keys, width, "…")))
 	return b.String()
+}
+
+// eventProd reports whether a change is to something in production, by the
+// name of the resource it touched.
+func (a App) eventProd(e changes.Event) bool {
+	r, ok := e.Main()
+	return ok && a.isProd(changes.ShortName(r.Name), nil)
 }

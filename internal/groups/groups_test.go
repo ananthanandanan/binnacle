@@ -1,0 +1,173 @@
+package groups
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// placed is a Place in one line, for tables.
+func placed(p Place) string {
+	return p.Product + "|" + p.Env.Name + "|" + p.Part + " (" + p.ProductFrom + "/" + p.EnvFrom + "/" + p.PartFrom + ")"
+}
+
+func TestPlaceByName(t *testing.T) {
+	s := New(Config{}, "acme-main")
+	for name, want := range map[string]string{
+		"storefront-staging-api":  "storefront|staging|api (name/name/name)",
+		"storefront-api-prod":     "storefront|production|api (name/name/name)",
+		"staging-storefront-web":  "storefront|staging|web (name/name/name)",
+		"helpdesk_production_web": "helpdesk|production|web (name/name/name)",
+		"customer-portal-staging": "customer-portal|staging| (name/name/)",
+		"ledger-preprod-api":      "ledger|preprod|api (name/name/name)",
+		"ledger-pre-prod-api":     "ledger|preprod|api (name/name/name)",
+		"reports":                 "reports|| (name//)",
+		"api":                     "api|| (name//)",
+		"product-catalog-dev":     "product-catalog|dev| (name/name/)",
+	} {
+		if got := placed(s.Place(name, nil)); got != want {
+			t.Errorf("%s: got %s, want %s", name, got, want)
+		}
+	}
+}
+
+func TestPlaceByTagsAndProfile(t *testing.T) {
+	s := New(Config{}, "acme-main")
+	tags := map[string]string{"Environment": "Production", "Application": "Ledger", "Component": "worker"}
+	if got := placed(s.Place("ledger-jobs-7f3a", tags)); got != "ledger|production|worker (tag Application/tag Environment/tag Component)" {
+		t.Errorf("tags: %s", got)
+	}
+	// A tag value no list knows is kept, with an unknown kind.
+	p := s.Place("x", map[string]string{"env": "blue"})
+	if p.Env.Name != "blue" || p.Env.Kind != KindUnknown {
+		t.Errorf("unknown tag value: %+v", p.Env)
+	}
+	// A profile named for one environment puts everything in it.
+	p = New(Config{}, "acme-staging").Place("storefront-api", nil)
+	if p.Env.Name != "staging" || p.EnvFrom != "profile" {
+		t.Errorf("profile env: %s", placed(p))
+	}
+}
+
+func TestProductionAlwaysWins(t *testing.T) {
+	// The name says staging, but the tag says production: production.
+	p := New(Config{}, "acme-main").Place("storefront-staging-api", map[string]string{"Environment": "prod"})
+	if !p.Env.Prod() || p.EnvFrom != "tag Environment" {
+		t.Errorf("a production tag must win: %s", placed(p))
+	}
+	// The name says staging first, then production: production.
+	p = New(Config{}, "x").Place("storefront-staging-prod-api", nil)
+	if !p.Env.Prod() || p.EnvFrom != "name (says production)" {
+		t.Errorf("a second, production word must win: %s", placed(p))
+	}
+	// The profile is production, the name says staging: production.
+	p = New(Config{}, "acme-prod").Place("storefront-staging-api", nil)
+	if !p.Env.Prod() {
+		t.Errorf("a production profile must win: %s", placed(p))
+	}
+	// The config says staging, the name says prod: production.
+	cfg := Config{Environments: []EnvRule{{Name: "staging", Words: []string{"blue"}}}}
+	p = New(cfg, "x").Place("shop-blue-prod", nil)
+	if !p.Env.Prod() {
+		t.Errorf("a production word must win over config: %s", placed(p))
+	}
+}
+
+func TestConfig(t *testing.T) {
+	cfg, err := Parse([]byte(`
+environments:
+  - name: live
+    production: true
+    words: [live, main]
+  - name: preview
+    words: [pr, preview]
+  - name: sandbox
+    profiles: [acme-play]
+products:
+  - name: storefront
+    words: [shop, store-front]
+parts:
+  - name: web
+    words: [frontend, site]
+  - name: api
+    words: [backend]
+tags:
+  environment: [Stage-Name]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(cfg, "acme-x")
+	for name, want := range map[string]string{
+		"shop-live-frontend":  "storefront|live|web (config/config/config)",
+		"store-front-backend": "storefront||api (config//config)",
+		"shop-pr-123-site":    "storefront|preview|web (config/config/config)",
+	} {
+		if got := placed(s.Place(name, nil)); got != want {
+			t.Errorf("%s: got %s, want %s", name, got, want)
+		}
+	}
+	// A profile whose name has a config word ("main" means live) is in
+	// that environment, and live is production.
+	if e := New(cfg, "acme-main").Place("x", nil).Env; !e.Prod() || e.Label() != "LIVE" {
+		t.Errorf("live is production: %+v", e)
+	}
+	if e := s.Place("shop-preview", nil).Env; e.Kind != KindOther {
+		t.Errorf("a named environment that is not production is other: %+v", e)
+	}
+	if e := New(cfg, "acme-play").Place("anything", nil).Env; e.Name != "sandbox" || e.Kind != KindDev {
+		t.Errorf("a profile listed in the config: %+v", e)
+	}
+	if p := New(cfg, "y").Place("z", map[string]string{"stage-name": "live"}); !p.Env.Prod() || p.EnvFrom != "tag stage-name" {
+		t.Errorf("an extra tag key: %s", placed(p))
+	}
+	// Order: the config's first, then the usual.
+	if !(s.Rank(Env{Name: "live"}) < s.Rank(Env{Name: "preview"}) && s.Rank(Env{Name: "preview"}) < s.Rank(Env{Name: "dev"}) &&
+		s.Rank(Env{Name: "dev"}) < s.Rank(Env{Name: "production"}) && s.Rank(Env{Name: "production"}) < s.Rank(Env{})) {
+		t.Error("environments are in the wrong order")
+	}
+}
+
+func TestConfigMistakes(t *testing.T) {
+	for _, bad := range []string{
+		"environment:\n  - name: live\n",            // a typo in a key
+		"environments:\n  - production: true\n",     // no name
+		"environments:\n  - name: a\n  - name: A\n", // twice
+		"products:\n  - words: [x]\n",               // no name
+		"environments: [\n",                         // not YAML
+	} {
+		if _, err := Parse([]byte(bad)); err == nil {
+			t.Errorf("should be an error:\n%s", bad)
+		}
+	}
+	if cfg, err := Parse(nil); err != nil || len(cfg.Environments) != 0 {
+		t.Errorf("an empty file is fine: %v", err)
+	}
+}
+
+func TestUnknownKeyIsPlain(t *testing.T) {
+	_, err := Parse([]byte("environments:\n  - nme: x\n"))
+	if err == nil || err.Error() != `line 2: unknown key "nme" (see docs/config.md for the keys)` {
+		t.Errorf("want a plain message, got %v", err)
+	}
+}
+
+func TestFind(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("HOME", filepath.Join(dir, "home"))
+	if cfg, err := Find(""); err != nil || cfg.Path != "" {
+		t.Errorf("no file: %+v %v", cfg, err)
+	}
+	if err := os.WriteFile(FileName, []byte("environments:\n  - name: live\n    production: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Find("")
+	if err != nil || len(cfg.Environments) != 1 || !strings.HasSuffix(cfg.Path, FileName) {
+		t.Errorf("file in the current folder: %+v %v", cfg, err)
+	}
+	if _, err := Find(filepath.Join(dir, "missing.yaml")); err == nil {
+		t.Error("a --config path that is missing is an error")
+	}
+}

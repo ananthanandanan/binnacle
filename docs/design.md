@@ -32,8 +32,14 @@ Binnacle is a general tool. Nothing about any one company's setup is in the code
 - **Discover, don't name.** It lists what the profile can see: clusters, services, App Runner,
   CloudFormation stacks, log groups. No resource names or account IDs in the code.
 - **Optional config file for team setup.** `.binnacle.yaml`, in a team repository or the home
-  folder. It groups services into products and environments and pairs services for the settings
-  diff. Without the file, the tool still works.
+  folder (or `--config FILE`). Without it, Binnacle groups services into products and environments
+  by AWS tags (`Environment`, `Application`, `Component`), then the words in their names
+  (`storefront-prod-api`), then the profile's name. The file adds a team's own words, like `live`
+  for production, and products whose names differ. If any source says production, it is
+  production. See [`config.md`](config.md) for the keys and examples.
+- **Environment badge.** The top bar ends with the environment: red PRODUCTION, amber STAGING,
+  green DEV, blue for a team's own, grey for an unknown tag value. On a service's screens it is that
+  service's; elsewhere, every environment found on Home. One profile may hold several environments.
 
 ## Screens and use cases
 
@@ -49,10 +55,11 @@ and Ledger.
 | 4 | Deploy watch | I pushed. Did it land? `w` on an ECS service follows the rollout step by step: the new version and its image, new tasks starting, the load balancer's health checks (`elasticloadbalancing:DescribeTargetHealth`), the old version stopping, and done or failed with AWS's reason. It reads again every 5 seconds until the deploy ends. Later: the CI run, image push, and stack update before it, App Runner, and a notice when done. | No |
 | 5 | Settings diff | What is different between two services? Environment variables side by side. Secret-backed values show a short fingerprint, so you see same or different without the value. Catches "staging uses production's key". | No. You pick any two services, or the config file pairs them. |
 | 6 | Wiring check | Are the apps linked correctly? `v` on the Settings diff reads the secrets on it, after asking, and shows which values match, which differ, which match under another name (a shared secret like Storefront's `LEDGER_SHARED_SECRET` and Ledger's `STOREFRONT_SHARED_SECRET`), and which keys a service asks for that its secret lacks. `m` links two settings by hand, for a shared secret changed on one side only: the pair then shows "should match" when the values differ. `v` on the Service screen checks one service's secret keys. `e` on the Service screen shows the app in every environment: one column per service of the same app in every profile (the same name, or the same name without words like dev, staging, or prod), with equal values given the same letter (`A B B`), the odd one out colored, and a missing key first. | No. You pick the two services. |
-| 7 | Who changed what | `:changes`, or `h` on the Service screen for one service. CloudTrail write actions (`cloudtrail:LookupEvents` with ReadOnly = false; free, about 2 calls a second, so one page of 50 at a time), newest first: when, who (the SSO login name, an IAM user, root, or AWS itself), action, and resource. Production in red when the profile name says prod. A secret that more than one service on Home uses is marked. `enter` shows the full event with the request's field names only, since a request can hold settings and secrets (a task definition records every environment variable). The screen says that new events take 5 to 15 minutes to appear, that only this region and global (IAM) events show, and that only the last 90 days are kept. Later: group by person, and mark an access key shared by several people. | No |
+| 7 | Who changed what | `:changes`, or `h` on the Service screen for one service. CloudTrail write actions (`cloudtrail:LookupEvents` with ReadOnly = false; free, about 2 calls a second, so one page of 50 at a time), newest first: when, who (the SSO login name, an IAM user, root, or AWS itself), action, and resource. A change to production (by the resource's name, or the profile) in red. A secret that more than one service on Home uses is marked. `enter` shows the full event with the request's field names only, since a request can hold settings and secrets (a task definition records every environment variable). The screen says that new events take 5 to 15 minutes to appear, that only this region and global (IAM) events show, and that only the last 90 days are kept. Later: group by person, and mark an access key shared by several people. | No |
 | 8 | Risks and cost | `:risks` and `:cost`, one screen with two tabs. Risks, from free calls only: databases open to the internet or not encrypted (high in production), a production database in one zone, stopped databases (and whether any service names them), failed or stuck stacks, a service reading a secret from another account, and ECR image scans with critical or high findings (`ecr:DescribeImageScanFindings`). Each says how to fix it. Cost: this month so far and last month by AWS service, from one `ce:GetCostAndUsage` call, which AWS bills at $0.01; read only when the user presses `$` and says yes, kept until the app quits, never written to a file, and a missing permission is explained. Later: cost by product and environment (needs tags or the config file), security groups open to the world, and secrets no service uses (listing them is billed). | No. Cost by product will. |
 | 9 | Command palette | Press `:` and type a few letters to jump anywhere: Home, a service, `stacks`, `databases`, `secrets`, `profile NAME` to switch profile, `region NAME` to look at the same profile in another region. Saved views may live here later. | No |
 | 10 | Stacks, databases, secret names | Lists reached from the palette. Stacks: status, worst first, and why one failed. Databases: engine, size, Multi-AZ, encryption, open to the internet, and which services have its address in their settings. Secret names (never values): when each changed and was last read, whether it rotates, and which services use it, so unused ones stand out. The Service screen's Links section shows its stack and database. `secretsmanager:ListSecrets` is billed (about $0.05 per 10,000 calls); the rest is free. | No |
+| 11 | How services are sorted | `:groups`: each service's product, environment, and part, and where the environment came from (config, a tag, the name, or the profile). Shows which config file is in use. Reads nothing new. | No. The file changes the answer. |
 
 ## How the screens connect
 
@@ -162,6 +169,9 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
 3. Deploy watch (built for ECS, without CI), RDS, stacks, and secret names (built: `:stacks`,
    `:databases`, `:secrets`, and the Links section on the Service screen), map view, Amplify.
 4. Who changed what (CloudTrail), then risks and cost. (Built.)
+4b. Products and environments: tags, names, the config file, the top bar badge, `:groups`.
+   (Built.) Next: a Service sidebar with the product's other parts by environment, and a Home grid
+   of products by environment.
 5. Maybe: safe actions on non-production only, with confirmation.
 
 ## Look before building

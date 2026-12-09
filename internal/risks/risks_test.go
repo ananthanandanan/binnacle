@@ -13,7 +13,7 @@ func TestFind(t *testing.T) {
 		DBHosts: []string{"storefront-db.x.eu-west-1.rds.amazonaws.com"},
 		Secrets: []settings.Ref{{Store: "Secrets Manager", Account: "999999999999", Name: "storefront/prod-Ab12Cd"}}}
 	in := Input{
-		Account: "123456789012", Prod: true,
+		Account: "123456789012", Prod: func(string, map[string]string) bool { return true },
 		Services: []inventory.Service{api},
 		Databases: []inventory.Database{
 			{ID: "storefront-db", Public: true, Encrypted: true, MultiAZ: true, Status: "available", Hosts: []string{"storefront-db.x.eu-west-1.rds.amazonaws.com"}},
@@ -49,7 +49,7 @@ func TestFind(t *testing.T) {
 	}
 	// Outside production an unencrypted database is medium, and a
 	// single-zone one is fine.
-	in.Prod = false
+	in.Prod = nil
 	in.Databases = []inventory.Database{{ID: "dev-db", Encrypted: false, Status: "available"}}
 	in.Stacks, in.Scans, in.Services = nil, nil, nil
 	if got := Find(in); len(got) != 1 || got[0].Level != Medium {

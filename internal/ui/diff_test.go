@@ -90,7 +90,7 @@ func TestDiffFlow(t *testing.T) {
 	if a.diff.err == nil || !strings.Contains(a.View().Content, "Something went wrong") {
 		t.Errorf("a profile that cannot be read should say so:\n%s", a.View().Content)
 	}
-	a, _ = press(t, a, tab)
+	a, _ = press(t, a, tab, tab) // acme-main, then round
 	if a.diff.profile != "acme-dev" || a.diff.err != nil {
 		t.Errorf("tab: profile %s, %v", a.diff.profile, a.diff.err)
 	}

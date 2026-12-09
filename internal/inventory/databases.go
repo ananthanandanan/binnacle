@@ -8,6 +8,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/rds"
+	rdstypes "github.com/aws/aws-sdk-go-v2/service/rds/types"
 
 	"github.com/ananthanandanan/binnacle/internal/awscfg"
 )
@@ -31,6 +32,9 @@ type Database struct {
 	// cluster's writer and reader addresses.
 	Hosts []string
 	Port  int
+	// Tags are its AWS tags, used to sort it into a product and
+	// environment.
+	Tags map[string]string
 }
 
 // DatabaseList is a profile's databases, and the parts that could not be
@@ -69,6 +73,7 @@ func Databases(ctx context.Context, profile string) (DatabaseList, error) {
 				Class: aws.ToString(c.DBClusterInstanceClass), Status: aws.ToString(c.Status),
 				MultiAZ: aws.ToBool(c.MultiAZ), Encrypted: aws.ToBool(c.StorageEncrypted),
 				Public: aws.ToBool(c.PubliclyAccessible), Port: int(aws.ToInt32(c.Port)),
+				Tags: rdsTags(c.TagList),
 			}
 			if !strings.HasPrefix(d.Engine, "aurora") {
 				d.StorageGB = int(aws.ToInt32(c.AllocatedStorage))
@@ -118,7 +123,7 @@ func Databases(ctx context.Context, profile string) (DatabaseList, error) {
 				Version: aws.ToString(in.EngineVersion), Class: aws.ToString(in.DBInstanceClass),
 				Status: aws.ToString(in.DBInstanceStatus), MultiAZ: aws.ToBool(in.MultiAZ),
 				Encrypted: aws.ToBool(in.StorageEncrypted), Public: aws.ToBool(in.PubliclyAccessible),
-				StorageGB: int(aws.ToInt32(in.AllocatedStorage)),
+				StorageGB: int(aws.ToInt32(in.AllocatedStorage)), Tags: rdsTags(in.TagList),
 			}
 			if e := in.Endpoint; e != nil {
 				if h := aws.ToString(e.Address); h != "" {
@@ -178,4 +183,16 @@ func (d Database) Uses(s Service) bool {
 		}
 	}
 	return false
+}
+
+// rdsTags turns RDS tags into a map; nil when there are none.
+func rdsTags(list []rdstypes.Tag) map[string]string {
+	if len(list) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(list))
+	for _, t := range list {
+		out[aws.ToString(t.Key)] = aws.ToString(t.Value)
+	}
+	return out
 }

@@ -9,12 +9,14 @@ import (
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/awsprofile"
 	"github.com/ananthanandanan/binnacle/internal/cache"
 	"github.com/ananthanandanan/binnacle/internal/changes"
 	"github.com/ananthanandanan/binnacle/internal/cost"
+	"github.com/ananthanandanan/binnacle/internal/groups"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/risks"
 	"github.com/ananthanandanan/binnacle/internal/secrets"
@@ -35,6 +37,7 @@ const (
 	screenWatch     // Deploy watch: one ECS service's rollout
 	screenResources // stacks, databases, or secret names
 	screenChanges   // Who changed what
+	screenGroups    // how services are sorted into products and environments
 	screenRisks     // Risks and cost
 )
 
@@ -106,6 +109,8 @@ type App struct {
 	readScans   risks.ScansFunc      // reads image scan results
 	readCost    cost.ReadFunc        // reads cost: billed, so only after a yes
 	costs       map[string]costState // cost read for each profile, kept until quit
+	cfg         groups.Config        // the .binnacle.yaml, if any
+	grp         groupsView           // :groups
 	// readSecret reads a secret for the Wiring check (v on the diff).
 	readSecret secrets.ReadFunc
 	help       bool        // showing the keys for the current screen
@@ -388,6 +393,8 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a.updateChanges(msg)
 		case screenRisks:
 			return a.updateRisks(msg)
+		case screenGroups:
+			return a.updateGroups(msg)
 		}
 	}
 
@@ -459,6 +466,8 @@ func (a App) content() string {
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.changesBody())
 	case screenRisks:
 		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.risksBody())
+	case screenGroups:
+		return a.topBar() + "\n" + bodyStyle.Width(max(a.width, 20)).Render(a.groupsBody())
 	default:
 		return a.topBar() + "\n" + a.picker.View()
 	}
@@ -477,20 +486,49 @@ func (a App) topBar() string {
 	texts := []string{brand + " · no profile picked yet"}
 	if a.screen != screenPicker {
 		account, region := a.accountText(), regionText(a.profile.Region)
+		labeled := "profile " + a.profile.Name + " · account " + account + " · region " + region
+		bare := labeled // without "binnacle", but never without DEMO
+		if a.demo {
+			bare = "DEMO · " + labeled
+		}
 		texts = []string{
-			brand + " · profile " + a.profile.Name + " · account " + account + " · region " + region,
-			short + " · profile " + a.profile.Name + " · account " + account + " · region " + region,
+			brand + " · " + labeled,
+			short + " · " + labeled,
+			bare,
 			short + " · " + a.profile.Name + " · " + account + " · " + region,
 		}
 	}
-	text := texts[len(texts)-1]
-	for _, t := range texts {
-		if lipgloss.Width(t)+2 <= a.width {
-			text = t
-			break
+	// The environment badges go at the right end. They are never left out:
+	// on a narrow screen they shorten to 4 letters, then the text is cut.
+	for _, short := range []bool{false, true} {
+		badges := a.badges(short)
+		room := a.width
+		if badges != "" {
+			room -= lipgloss.Width(badges) + 1
+		}
+		for _, t := range texts {
+			if lipgloss.Width(t)+2 <= room {
+				return a.withBadges(t, room, badges)
+			}
 		}
 	}
-	return barStyle(a.isDark).Width(max(a.width, lipgloss.Width(text)+2)).Render(text)
+	badges := a.badges(true)
+	room := a.width
+	if badges != "" {
+		room -= lipgloss.Width(badges) + 1
+	}
+	text := ansi.Truncate(texts[len(texts)-1], max(1, room-2), "…")
+	return a.withBadges(text, max(room, lipgloss.Width(text)+2), badges)
+}
+
+// withBadges is the top bar: text on the bar color, room wide, then the
+// badges.
+func (a App) withBadges(text string, room int, badges string) string {
+	bar := barStyle(a.isDark).Width(room).Render(text)
+	if badges == "" {
+		return bar
+	}
+	return bar + " " + badges
 }
 
 // accountText is the account part of the top bar.

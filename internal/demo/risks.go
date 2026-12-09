@@ -72,7 +72,20 @@ func Cost(_ context.Context, profile string, now time.Time) (cost.Report, error)
 		return cost.Report{}, errors.New("demo: no cost for profile " + profile)
 	}
 	_, this, end := cost.Period(now)
-	r := cost.Report{Unit: "USD", From: this, To: end, Lines: append([]cost.Line(nil), demoCost[envOf(profile)]...)}
+	r := cost.Report{Unit: "USD", From: this, To: end}
+	for _, env := range envsOf(profile) {
+	lines:
+		for _, l := range demoCost[env] {
+			for i := range r.Lines {
+				if r.Lines[i].Service == l.Service {
+					r.Lines[i].ThisMonth += l.ThisMonth
+					r.Lines[i].LastMonth += l.LastMonth
+					continue lines
+				}
+			}
+			r.Lines = append(r.Lines, l)
+		}
+	}
 	r.Sort()
 	return r, nil
 }

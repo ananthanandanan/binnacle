@@ -1,8 +1,6 @@
 package demo
 
 import (
-	"strings"
-
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/settings"
 )
@@ -21,8 +19,8 @@ import (
 //
 // Every value is invented.
 func demoSettings(profile, account string, s inventory.Service) (list []settings.Setting, envFiles int) {
-	env := strings.TrimPrefix(profile, "acme-")
-	product, _, _ := strings.Cut(s.Name, "-")
+	env := envFor(profile, s.Name)
+	product := productOf(s.Name)
 	container := "app"
 	if s.Kind == inventory.KindAppRunner {
 		container = ""
@@ -61,8 +59,13 @@ func demoSettings(profile, account string, s inventory.Service) (list []settings
 	case "storefront":
 		plain("FEATURE_NEW_CHECKOUT", checkout)
 		if env == "staging" {
-			// Staging uses the production key: the thing to catch.
-			secret("MAPS_API_KEY", accounts["acme-prod"], prodSecret)
+			// Staging uses the production key: the thing to catch. In
+			// acme-main, production is in the same account.
+			prodAccount := accounts["acme-prod"]
+			if len(envsOf(profile)) > 1 {
+				prodAccount = account
+			}
+			secret("MAPS_API_KEY", prodAccount, prodSecret)
 		} else {
 			secret("MAPS_API_KEY", account, ownSecret)
 		}

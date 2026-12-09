@@ -38,6 +38,19 @@ var services = map[string][]demoService{
 		{inventory.KindAppRunner, "ledger-web", inventory.StateOK, -1, -1, 3 * 24 * time.Hour, ""},
 		{inventory.KindAppRunner, "ledger-reports", inventory.StatePaused, -1, -1, 30 * 24 * time.Hour, ""},
 	},
+	// One account, two environments. The names follow the usual pattern in
+	// a few word orders; ledger-worker says its environment only in its
+	// tags, and reports says none at all.
+	"acme-main": {
+		{inventory.KindECS, "storefront-staging-api", inventory.StateOK, 1, 1, 2 * time.Hour, "storefront-staging-api:55"},
+		{inventory.KindECS, "storefront-prod-api", inventory.StateOK, 2, 2, 11 * 24 * time.Hour, "storefront-prod-api:52"},
+		{inventory.KindECS, "helpdesk-api-staging", inventory.StateDeploying, 0, 1, 3 * time.Minute, "helpdesk-api-staging:31"},
+		{inventory.KindECS, "helpdesk-api-production", inventory.StateOK, 2, 2, 14 * 24 * time.Hour, "helpdesk-api-production:28"},
+		{inventory.KindECS, "ledger-worker", inventory.StateOK, 1, 1, 3 * 24 * time.Hour, "ledger-worker:9"},
+		{inventory.KindAppRunner, "storefront-staging-web", inventory.StateOK, -1, -1, 2 * time.Hour, ""},
+		{inventory.KindAppRunner, "storefront-prod-web", inventory.StateOK, -1, -1, 11 * 24 * time.Hour, ""},
+		{inventory.KindAppRunner, "reports", inventory.StatePaused, -1, -1, 30 * 24 * time.Hour, ""},
+	},
 	"acme-prod": {
 		{inventory.KindECS, "storefront-api", inventory.StateOK, 2, 2, 11 * 24 * time.Hour, "storefront-api:52"},
 		{inventory.KindECS, "helpdesk-api", inventory.StateOK, 2, 2, 14 * 24 * time.Hour, "helpdesk-api:28"},
@@ -76,6 +89,7 @@ func List(ctx context.Context, profile string) (inventory.Snapshot, error) {
 			s.Cluster = profile
 		}
 		s.Image = image(accounts[profile], s)
+		s.Tags = demoTags[profile+"/"+s.Name]
 		list, _ := demoSettings(profile, accounts[profile], s)
 		link(&s, list)
 		snap.Services = append(snap.Services, s)

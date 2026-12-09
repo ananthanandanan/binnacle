@@ -18,7 +18,17 @@ func Stacks(_ context.Context, profile string) ([]inventory.Stack, error) {
 	if _, ok := accounts[profile]; !ok {
 		return nil, errors.New("demo: no stacks for profile " + profile)
 	}
-	env, now := envOf(profile), time.Now()
+	var out []inventory.Stack
+	for _, env := range envsOf(profile) {
+		out = append(out, stacksIn(env)...)
+	}
+	inventory.SortStacks(out)
+	return out, nil
+}
+
+// stacksIn are one environment's demo stacks.
+func stacksIn(env string) []inventory.Stack {
+	now := time.Now()
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 	out := []inventory.Stack{
 		{Name: "network-" + env, Status: "CREATE_COMPLETE", Created: ago(200 * 24 * time.Hour), Description: "VPC, subnets, and load balancer"},
@@ -38,8 +48,7 @@ func Stacks(_ context.Context, profile string) ([]inventory.Stack, error) {
 		out = append(out, inventory.Stack{Name: "reports-prod", Status: "ROLLBACK_COMPLETE", Created: ago(30 * 24 * time.Hour),
 			Reason: "The following resource(s) failed to create: [ReportsBucket]."})
 	}
-	inventory.SortStacks(out)
-	return out, nil
+	return out
 }
 
 // StackOf answers like inventory.StackOf would: each product's services
@@ -52,9 +61,9 @@ func StackOf(ctx context.Context, profile string, s inventory.Service) (inventor
 	if s.Name == "ledger-reports" {
 		return inventory.Stack{}, false, nil
 	}
-	product, _, _ := strings.Cut(s.Name, "-")
+	product := productOf(s.Name)
 	for _, st := range stacks {
-		if st.Name == product+"-"+envOf(profile) {
+		if st.Name == product+"-"+envFor(profile, s.Name) {
 			return st, true, nil
 		}
 	}
@@ -69,7 +78,15 @@ func Databases(_ context.Context, profile string) (inventory.DatabaseList, error
 	if _, ok := accounts[profile]; !ok {
 		return inventory.DatabaseList{}, errors.New("demo: no databases for profile " + profile)
 	}
-	env := envOf(profile)
+	var out inventory.DatabaseList
+	for _, env := range envsOf(profile) {
+		out.Databases = append(out.Databases, databasesIn(env)...)
+	}
+	return out, nil
+}
+
+// databasesIn are one environment's demo databases.
+func databasesIn(env string) []inventory.Database {
 	class, multi := "db.t4g.medium", false
 	if env == "prod" {
 		class, multi = "db.r6g.large", true
@@ -93,7 +110,7 @@ func Databases(_ context.Context, profile string) (inventory.DatabaseList, error
 		out = append(out, inventory.Database{ID: "reports-db-old", Engine: "postgres", Version: "12.19", Class: "db.t3.medium",
 			Status: "stopped", Encrypted: true, StorageGB: 200, Hosts: []string{dbHost("reports", "old")}, Port: 5432})
 	}
-	return inventory.DatabaseList{Databases: out}, nil
+	return out
 }
 
 // SecretNames answers like inventory.SecretNames would: each product's
@@ -104,7 +121,17 @@ func SecretNames(_ context.Context, profile string) (inventory.SecretList, error
 	if !ok {
 		return inventory.SecretList{}, errors.New("demo: no secrets for profile " + profile)
 	}
-	env, now := envOf(profile), time.Now()
+	var out []inventory.SecretName
+	for _, env := range envsOf(profile) {
+		out = append(out, secretNamesIn(env, account)...)
+	}
+	inventory.SortSecretNames(out)
+	return inventory.SecretList{Secrets: out}, nil
+}
+
+// secretNamesIn are one environment's demo secret names.
+func secretNamesIn(env, account string) []inventory.SecretName {
+	now := time.Now()
 	day := func(d int) time.Time { return now.Add(-time.Duration(d) * 24 * time.Hour).Truncate(24 * time.Hour) }
 	var out []inventory.SecretName
 	for i, product := range []string{"storefront", "helpdesk", "ledger"} {
@@ -123,6 +150,5 @@ func SecretNames(_ context.Context, profile string) (inventory.SecretList, error
 		ps("/acme/"+env+"/feature-flags", "String", 4),
 		ps("/acme/"+env+"/old-partner-token", "SecureString", 400),
 	)
-	inventory.SortSecretNames(out)
-	return inventory.SecretList{Secrets: out}, nil
+	return out
 }

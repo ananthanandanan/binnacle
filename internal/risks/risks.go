@@ -46,8 +46,10 @@ type Risk struct {
 // Input is everything Find looks at. Any part may be empty when it could
 // not be read.
 type Input struct {
-	Account   string // the account of the profile, to spot another account's secret
-	Prod      bool   // the profile says production
+	Account string // the account of the profile, to spot another account's secret
+	// Prod reports whether a thing with this name and these tags is in
+	// production; nil means nothing is.
+	Prod      func(name string, tags map[string]string) bool
 	Services  []inventory.Service
 	Databases []inventory.Database
 	Stacks    []inventory.Stack
@@ -65,9 +67,11 @@ type Scan struct {
 func Find(in Input) []Risk {
 	var out []Risk
 	add := func(r Risk) { out = append(out, r) }
+	prod := func(name string, tags map[string]string) bool { return in.Prod != nil && in.Prod(name, tags) }
 
 	for _, d := range in.Databases {
 		users := dbUsers(d, in.Services)
+		dbProd := prod(d.ID, d.Tags)
 		if d.Public {
 			add(Risk{Level: High, Kind: "database", What: d.ID, Services: users,
 				Text: "open to the internet",
@@ -75,14 +79,14 @@ func Find(in Input) []Risk {
 		}
 		if !d.Encrypted {
 			lvl := Medium
-			if in.Prod {
+			if dbProd {
 				lvl = High
 			}
 			add(Risk{Level: lvl, Kind: "database", What: d.ID, Services: users,
 				Text: "not encrypted at rest",
 				Fix:  "Encryption cannot be turned on in place. Take a snapshot, copy it with encryption on, and make a new database from the copy."})
 		}
-		if in.Prod && !d.MultiAZ && d.Status != "stopped" {
+		if dbProd && !d.MultiAZ && d.Status != "stopped" {
 			add(Risk{Level: Low, Kind: "database", What: d.ID, Services: users,
 				Text: "production database in one zone",
 				Fix:  "Turn on Multi-AZ, so a standby in another zone takes over if this one fails. It costs about twice as much."})

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/charmbracelet/x/ansi"
 	"strings"
 	"testing"
 
@@ -157,12 +158,13 @@ func TestNoListMeansNoAWSCall(t *testing.T) {
 }
 
 func TestTopBarFitsNarrowScreen(t *testing.T) {
-	// The demo top bar at 80 columns drops "(made-up data)" but keeps the
-	// region.
+	// The demo top bar at 80 columns, with the environment badge, drops
+	// "(made-up data)" and "binnacle", but keeps DEMO, the labels, the
+	// region, and the badge.
 	a, _ := press(t, newTestApp().WithDemo(), down, enter)
 	bar := strings.SplitN(a.View().Content, "\n", 2)[0]
-	if w := lipgloss.Width(bar); w > 80 || !strings.Contains(bar, "binnacle DEMO · profile acme-dev") ||
-		!strings.Contains(bar, "region eu-west-1") {
+	if w := lipgloss.Width(bar); w > 80 || !strings.Contains(bar, "DEMO · profile acme-dev") ||
+		!strings.Contains(bar, "region eu-west-1") || !strings.Contains(ansi.Strip(bar), "DEV") {
 		t.Errorf("top bar is %d wide: %q", w, bar)
 	}
 }

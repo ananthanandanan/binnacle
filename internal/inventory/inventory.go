@@ -77,6 +77,10 @@ type Service struct {
 	// databases lists. Both are empty when its settings could not be read.
 	Secrets []settings.Ref
 	DBHosts []string
+
+	// Tags are the service's AWS tags, used to sort it into a product and
+	// environment; nil when it has none or they could not be read.
+	Tags map[string]string
 }
 
 // Deployment is one ECS deploy: the version it rolls out and how far it is.

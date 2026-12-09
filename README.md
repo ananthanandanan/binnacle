@@ -13,6 +13,14 @@ long AWS CLI commands or walls of JSON.
 ## What it will do
 
 - List your AWS profiles (SSO included) and show the profile, account, and region on every screen.
+- Show which environment you are looking at, as a badge in the top bar: PRODUCTION in red,
+  STAGING in amber, DEV in green. It works when one profile holds several environments
+  (`storefront-staging-api` and `storefront-prod-api` side by side): Home shows every environment
+  it found, and a service's screens show only its own. Binnacle reads the environment from AWS tags
+  (`Environment`, `Application`, `Component`), then from the words in the name, then from the
+  profile's name. If any of them says production, it is production. `:groups` shows how each
+  service was sorted, and why. Most setups need no config; for your own words, like `live`, see
+  [`docs/config.md`](docs/config.md).
 - Show ECS and App Runner services with their status, last deploy, image tag (often the commit),
   logs, and settings.
 - Show an ECS service's tasks (`t` on a service): which are running or starting, and why recent
@@ -29,13 +37,13 @@ long AWS CLI commands or walls of JSON.
   $0.05 per 10,000 calls; every other call here is free.
 - See who changed what (`:changes`, or `h` on a service for its own): CloudTrail's write actions,
   newest first, with who did it (the SSO login name, an IAM user, root, or AWS itself), the action,
-  and the resource. Production shows in red, and a secret that more than one service uses is
+  and the resource. Changes to production show in red, and a secret that more than one service uses is
   marked. `enter` shows the full event, with the request's field names only: a request can hold
   settings and secrets, so no value is shown. It calls `cloudtrail:LookupEvents`, which is free,
   one page of 50 at a time. New events take 5 to 15 minutes to show, and CloudTrail keeps the
   last 90 days of this region plus global (IAM) events.
 - See what to fix (`:risks`): databases open to the internet or not encrypted, a production
-  database in one zone, stopped databases, failed or stuck stacks, a service reading a secret from
+  database in one zone (production by its name, tags, or profile), stopped databases, failed or stuck stacks, a service reading a secret from
   another account (like staging using production's key), and images whose ECR scan found critical
   or high vulnerabilities. Each risk says how to fix it, and `enter` opens the service it is about.
   Every call behind it is free.
@@ -77,6 +85,12 @@ go build
 ```
 
 This gives one binary with nothing else to install. You don't need the AWS CLI.
+
+`./binnacle --demo` shows made-up data and makes no AWS calls. The demo profile `acme-main` holds
+staging and production in one account.
+
+To use a config file somewhere other than `./.binnacle.yaml` or `~/.binnacle.yaml`, pass
+`--config FILE`. See [`docs/config.md`](docs/config.md).
 
 ## License
 

@@ -8,8 +8,10 @@ Status: phases 1 and 2 are built (picker, Home, Service, Logs, Settings diff, Wi
 the `:` palette with profile and region switching). Phase 3 is mostly built: Deploy watch (`w`,
 ECS), and the `:stacks`, `:databases`, and `:secrets` lists. Phase 4 is built: Who changed what
 (`:changes`, and `h` on the Service screen), and Risks and cost (`:risks`, `:cost`; cost is a paid
-call, read only after a yes). Next: the rest of phase 3 (map view, Amplify), or phase 5 (see
-design.md).
+call, read only after a yes). Products and environments are built: `internal/groups` sorts
+things by config, tags, name, then profile (production always wins), the top bar shows environment
+badges, and `:groups` explains it; the config keys are in `docs/config.md`. Next: the Service
+sidebar and the Home product × environment grid (see design.md).
 
 ## Rules
 

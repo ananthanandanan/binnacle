@@ -89,7 +89,7 @@ func (a App) openRisks(tab int) (App, tea.Cmd) {
 	a.screen = screenRisks
 	a.rk = risksView{gen: a.rk.gen + 1, tab: tab, loading: true}
 	gen, profile, pin, rf, scans := a.rk.gen, a.profile.Name, a.pin(), a.rf, a.readScans
-	in := risks.Input{Account: a.ident.id.Account, Prod: inventory.IsProduction(profile), Services: a.home.snap.Services}
+	in := risks.Input{Account: a.ident.id.Account, Prod: a.isProd, Services: a.home.snap.Services}
 	return a, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
@@ -333,7 +333,7 @@ func (a App) risksBody() string {
 		}
 	}
 	head := strings.Join(tabs, "   ")
-	if inventory.IsProduction(a.profile.Name) {
+	if a.profileProd() {
 		head += "   " + a.colored("production", colorBad)
 	}
 	head += hintStyle.Render("   tab switch")

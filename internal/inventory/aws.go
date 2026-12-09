@@ -22,7 +22,12 @@ import (
 //
 //   - ecs:ListClusters, ecs:ListServices, ecs:DescribeServices, and
 //     ecs:DescribeTaskDefinition once per version, for the image
-//   - apprunner:ListServices, and apprunner:DescribeService for the image
+//   - apprunner:ListServices, apprunner:DescribeService for the image, and
+//     apprunner:ListTagsForResource for its tags
+//
+// ECS services come with their tags (ecs:DescribeServices with TAGS), when
+// the login may read them. Tags sort services into products and
+// environments.
 //
 // If ECS or App Runner cannot be read, that goes in Problems and the rest
 // is still returned. The error is only for when nothing could be read.
@@ -52,6 +57,7 @@ func List(ctx context.Context, profile string) (Snapshot, error) {
 	wg.Go(func() {
 		if arServices, arErr = listAppRunner(ctx, lim, arClient); arErr == nil {
 			arImgErr = addAppRunnerImages(ctx, lim, arClient, arServices)
+			addAppRunnerTags(ctx, lim, arClient, arServices)
 		}
 	})
 	wg.Wait()
@@ -74,6 +80,19 @@ func List(ctx context.Context, profile string) (Snapshot, error) {
 	snap.Services = append(ecsServices, arServices...)
 	Sort(snap.Services)
 	return snap, nil
+}
+
+// denied reports whether AWS refused a call for lack of permission.
+func denied(err error) bool {
+	var apiErr smithy.APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	switch apiErr.ErrorCode() {
+	case "AccessDeniedException", "AccessDenied", "UnauthorizedOperation":
+		return true
+	}
+	return false
 }
 
 // problem says in one line why a part could not be read.
@@ -135,14 +154,23 @@ func listECSCluster(ctx context.Context, lim limiter, client *ecs.Client, cluste
 		arns = append(arns, page.ServiceArns...)
 	}
 	var out []Service
-	// DescribeServices takes at most 10 services per call.
+	// DescribeServices takes at most 10 services per call. It also gives
+	// the tags; a login that may not read tags gets the services without
+	// them.
+	tags := true
 	for start := 0; start < len(arns); start += 10 {
 		var res *ecs.DescribeServicesOutput
 		err := lim.do(ctx, func() (err error) {
-			res, err = client.DescribeServices(ctx, &ecs.DescribeServicesInput{
-				Cluster:  aws.String(cluster),
-				Services: arns[start:min(start+10, len(arns))],
-			})
+			in := &ecs.DescribeServicesInput{Cluster: aws.String(cluster), Services: arns[start:min(start+10, len(arns))]}
+			if tags {
+				in.Include = []ecstypes.ServiceField{ecstypes.ServiceFieldTags}
+			}
+			res, err = client.DescribeServices(ctx, in)
+			if err != nil && tags && denied(err) {
+				tags = false
+				in.Include = nil
+				res, err = client.DescribeServices(ctx, in)
+			}
 			return err
 		})
 		if err != nil {
@@ -168,6 +196,12 @@ func fromECS(s ecstypes.Service, cluster string) Service {
 		Desired: int(s.DesiredCount),
 		Version: lastPart(aws.ToString(s.TaskDefinition)),
 		ARN:     aws.ToString(s.ServiceArn),
+	}
+	for _, t := range s.Tags {
+		if svc.Tags == nil {
+			svc.Tags = map[string]string{}
+		}
+		svc.Tags[aws.ToString(t.Key)] = aws.ToString(t.Value)
 	}
 	for _, d := range s.Deployments {
 		dep := Deployment{

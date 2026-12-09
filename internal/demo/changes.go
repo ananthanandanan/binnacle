@@ -3,6 +3,7 @@ package demo
 import (
 	"context"
 	"errors"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -91,11 +92,56 @@ func Changes(ctx context.Context, profile string, q changes.Query) (changes.Page
 	if !ok {
 		return changes.Page{}, errors.New("demo: no changes for profile " + profile)
 	}
-	env, now := envOf(profile), time.Now()
+	now := time.Now()
 	otherRegion := awscfg.Region(ctx) != "" && awscfg.Region(ctx) != homeRegion(profile)
+	var all []changes.Event
+	for _, env := range envsOf(profile) {
+		all = append(all, changesIn(env, account, profile, now, otherRegion, q)...)
+	}
+	sort.SliceStable(all, func(i, j int) bool { return all[i].At.After(all[j].At) })
+	start := 0
+	if q.Next != "" {
+		n, err := strconv.Atoi(q.Next)
+		if err != nil {
+			return changes.Page{}, errors.New("demo: bad page token")
+		}
+		start = min(n, len(all))
+	}
+	end := min(len(all), start+changesPage)
+	page := changes.Page{Events: all[start:end]}
+	if end < len(all) {
+		page.Next = strconv.Itoa(end)
+	}
+	return page, nil
+}
+
+// changesIn are one environment's demo changes, newest first.
+func changesIn(env, account, profile string, now time.Time, otherRegion bool, q changes.Query) []changes.Event {
 	fill := strings.NewReplacer("%e", env, "%a", account, "%p", profile, "%s", suffixFor(env)).Replace
+	multi := len(envsOf(profile)) > 1
+	if multi {
+		// In an account with several environments, events are about each
+		// environment's services: storefront-api becomes
+		// storefront-staging-api, as acme-main names them.
+		long := map[string]string{"prod": "production"}[env]
+		if long == "" {
+			long = env
+		}
+		names := strings.NewReplacer(
+			"service/%p/storefront-api", "service/%p/storefront-"+env+"-api",
+			"service/storefront-web/", "service/storefront-"+env+"-web/",
+			"service/%p/helpdesk-api", "service/%p/helpdesk-api-"+long,
+			"service/%p/ledger-api", "service/%p/ledger-worker",
+			"task-definition/ledger-api:", "task-definition/ledger-worker:").Replace
+		values := fill
+		fill = func(s string) string { return values(names(s)) }
+	}
 	var all []changes.Event
 	for i, d := range demoChanges {
+		// Account-wide events, and ledger (production only), happen once.
+		if multi && env != "prod" && (d.global || strings.Contains(d.resource, "ledger")) {
+			continue
+		}
 		if otherRegion && !d.global {
 			continue
 		}
@@ -113,18 +159,5 @@ func Changes(ctx context.Context, profile string, q changes.Query) (changes.Page
 			all = append(all, e)
 		}
 	}
-	start := 0
-	if q.Next != "" {
-		n, err := strconv.Atoi(q.Next)
-		if err != nil {
-			return changes.Page{}, errors.New("demo: bad page token")
-		}
-		start = min(n, len(all))
-	}
-	end := min(len(all), start+changesPage)
-	page := changes.Page{Events: all[start:end]}
-	if end < len(all) {
-		page.Next = strconv.Itoa(end)
-	}
-	return page, nil
+	return all
 }
