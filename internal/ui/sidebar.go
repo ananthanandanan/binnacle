@@ -2,10 +2,12 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/ananthanandanan/binnacle/internal/groups"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
+	"github.com/ananthanandanan/binnacle/internal/settings"
 )
 
 // The Service screen shows the open service's product: its other services,
@@ -195,7 +198,13 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 		add(e, sideItem{label: label, kind: "stack", order: 2, mark: a.stackMark(st.Status), name: st.Name})
 	}
 	if a.svc.stackFound {
-		addStack(a.svc.stack, targetEnv)
+		// The service's own stack: by its own name, else the service's
+		// environment.
+		e := srt.Place(a.svc.stack.Name, nil).Env
+		if e.Name == "" {
+			e = targetEnv
+		}
+		addStack(a.svc.stack, e)
 	}
 	for _, st := range a.side.stacks {
 		if e, ok := envOf(st.Name, nil); ok {
@@ -253,30 +262,46 @@ func (a App) sideRows() (rows []sideItem, cur int) {
 	return rows, cur
 }
 
-// moveSide moves the highlight up (-1) or down (+1), going round.
-func (a App) moveSide(step int) App {
+// moveSide moves the highlight up (-1) or down (+1), going round. The
+// right side follows it: a service opens at once; a database, stack, or
+// the secrets show there, and enter opens their list.
+func (a App) moveSide(step int) (App, tea.Cmd) {
 	rows, cur := a.sideRows()
 	if len(rows) < 2 {
 		a.svc.note = "Nothing else of this product to go to."
-		return a
-	}
-	a.svc.sideAt, a.svc.sideMoved = (cur+step+len(rows))%len(rows), true
-	return a
-}
-
-// openSide opens the highlighted row.
-func (a App) openSide() (App, tea.Cmd) {
-	rows, cur := a.sideRows()
-	if cur < 0 {
 		return a, nil
 	}
-	it := rows[cur]
-	switch {
+	next := (cur + step + len(rows)) % len(rows)
+	switch it := rows[next]; {
 	case it.current:
-		a.svc.note = "That is the service open now. [ ] move to another row."
-		return a, nil
+		a.svc.sideMoved = false
 	case it.svc != nil:
 		return a.openService(*it.svc, false)
+	default:
+		a.svc.sideAt, a.svc.sideMoved, a.svc.offset = next, true, 0
+	}
+	return a, nil
+}
+
+// previewing is the row shown on the right instead of the service: a
+// database, stack, or secrets row the highlight is on.
+func (a App) previewing() (sideItem, bool) {
+	if !a.svc.sideMoved {
+		return sideItem{}, false
+	}
+	rows, cur := a.sideRows()
+	if cur < 0 || rows[cur].svc != nil {
+		return sideItem{}, false
+	}
+	return rows[cur], true
+}
+
+// openSide opens the highlighted row's list.
+func (a App) openSide() (App, tea.Cmd) {
+	it, ok := a.previewing()
+	if !ok {
+		a.svc.note = "[ ] pick a database, stack, or secrets row; enter then opens its list."
+		return a, nil
 	}
 	kind := map[int]resKind{1: resDatabases, 2: resStacks, 3: resSecrets}[it.order]
 	product, _, _ := a.productParts()
@@ -290,6 +315,166 @@ func (a App) openSide() (App, tea.Cmd) {
 		a.res.scope = "read by " + product + " in " + strings.ToLower(envName(it.env))
 	}
 	return a, cmd
+}
+
+// previewLines are the highlighted row's details, for the right side.
+// They use only what was read already.
+func (a App) previewLines(it sideItem, width int) []string {
+	var out []string
+	add := func(text string, style ...lipgloss.Style) {
+		for _, l := range strings.Split(ansi.Wordwrap(text, width, ""), "\n") {
+			if len(style) > 0 {
+				l = style[0].Render(l)
+			}
+			out = append(out, l)
+		}
+	}
+	env := a.colored(envName(it.env), envColors[it.env.Kind])
+	if it.env.Name == "" {
+		env = hintStyle.Render(envName(it.env))
+	}
+	switch it.order {
+	case 1:
+		d, found := a.findDB(it.name)
+		kind := "instance"
+		if d.Cluster {
+			kind = "cluster of " + count(len(d.Members), "instance")
+		}
+		out = append(out, boldStyle.Render(it.name)+"  "+env, "RDS database · "+kind)
+		if !found {
+			out = append(out, "")
+			add("Only its address is known, from a service's settings. Its details come from the database list, which was not read or could not be read.", hintStyle)
+			break
+		}
+		section := func(title string) { out = append(out, "", boldStyle.Render(title)) }
+		section("Database")
+		size := d.Class
+		if d.StorageGB > 0 {
+			size += fmt.Sprintf(" · %d GB", d.StorageGB)
+		}
+		facts := [][2]string{
+			{"Engine", strings.TrimSpace(d.Engine + " " + d.Version)},
+			{"Status", d.Status},
+			{"Size", strings.Trim(size, " ·")},
+			{"Multi-AZ", yesNo(d.MultiAZ)},
+			{"Encrypted", yesNo(d.Encrypted)},
+			{"Public", yesNo(d.Public)},
+		}
+		if len(d.Hosts) > 0 {
+			facts = append(facts, [2]string{"Address", fmt.Sprintf("%s:%d", d.Hosts[0], d.Port)})
+		}
+		out = append(out, a.pairs(facts)...)
+		section("Used by")
+		var users []inventory.Service
+		for _, s := range a.home.snap.Services {
+			if d.Uses(s) {
+				users = append(users, s)
+			}
+		}
+		if len(users) == 0 {
+			add("  No service's plain settings name its address. A secret may hold it.", hintStyle)
+		} else {
+			add("  " + names(users))
+		}
+	case 2:
+		st, found := a.findStack(it.name)
+		out = append(out, boldStyle.Render(it.name)+"  "+env, "CloudFormation stack")
+		if !found {
+			break
+		}
+		out = append(out, "")
+		facts := [][2]string{{"Status", a.healthText(st.Status)}, {"Made", ago(time.Now(), st.Created)}}
+		if !st.Updated.IsZero() {
+			facts = append(facts, [2]string{"Changed", ago(time.Now(), st.Updated)})
+		}
+		if st.Description != "" {
+			facts = append(facts, [2]string{"About", st.Description})
+		}
+		if st.Nested {
+			facts = append(facts, [2]string{"Made by", "another stack"})
+		}
+		out = append(out, a.pairs(facts)...)
+		if st.Reason != "" {
+			out = append(out, "")
+			out = append(out, wrap("Why it failed: "+st.Reason, width, "  ", hintStyle)...)
+		}
+	case 3:
+		product, _, _ := a.productParts()
+		out = append(out, boldStyle.Render("Secrets read by "+product)+"  "+env, hintStyle.Render("Names and keys only, from the services' settings. No value is read."))
+		out = append(out, a.secretRefLines(it, width)...)
+	}
+	return out
+}
+
+// secretRefLines list each secret the row's services read: its name, its
+// store, and which service reads which keys. A secret from another
+// environment or account is marked: that is often a mistake.
+func (a App) secretRefLines(it sideItem, width int) []string {
+	type use struct {
+		ref   settings.Ref
+		users []string
+		keys  []string
+	}
+	var order []string
+	uses := map[string]*use{}
+	for _, s := range it.users {
+		for _, r := range s.Secrets {
+			u, ok := uses[r.ID]
+			if !ok {
+				u = &use{ref: r}
+				uses[r.ID] = u
+				order = append(order, r.ID)
+			}
+			u.users = appendNew(u.users, s.Name)
+			if r.Key != "" {
+				u.keys = appendNew(u.keys, r.Key)
+			}
+		}
+	}
+	srt := a.sorter()
+	var out []string
+	for _, id := range order {
+		u := uses[id]
+		line := "  " + u.ref.Name + hintStyle.Render(" · "+u.ref.Store)
+		switch e := srt.Place(u.ref.Name, nil).Env; {
+		case u.ref.Account != "" && u.ref.Account != a.ident.id.Account:
+			line += " " + a.colored("from account "+u.ref.Account, colorWarn)
+		case e.Name != "" && it.env.Name != "" && e != it.env:
+			line += " " + a.colored(e.Name+"'s secret", envColors[e.Kind])
+		}
+		out = append(out, "", ansi.Truncate(line, width, "…"))
+		detail := "read by " + strings.Join(u.users, ", ")
+		if len(u.keys) > 0 {
+			detail += " · keys " + strings.Join(u.keys, ", ")
+		}
+		out = append(out, wrap(detail, width, "    ", hintStyle)...)
+	}
+	return out
+}
+
+// findDB is the database with this name, from the lists read.
+func (a App) findDB(name string) (inventory.Database, bool) {
+	for _, list := range [][]inventory.Database{a.side.dbs, a.res.dbs} {
+		for _, d := range list {
+			if d.ID == name {
+				return d, true
+			}
+		}
+	}
+	return inventory.Database{}, false
+}
+
+// findStack is the stack with this name, from the lists read.
+func (a App) findStack(name string) (inventory.Stack, bool) {
+	if a.svc.stackFound && a.svc.stack.Name == name {
+		return a.svc.stack, true
+	}
+	for _, st := range a.side.stacks {
+		if st.Name == name {
+			return st, true
+		}
+	}
+	return inventory.Stack{}, false
 }
 
 // envName is an environment for a heading, or "NO ENVIRONMENT".
@@ -340,8 +525,8 @@ func (a App) sideColumn() []string {
 	}
 	if len(rows) > 1 {
 		hint := "[ ] move"
-		if cur >= 0 && !rows[cur].current {
-			hint += " · enter open"
+		if _, ok := a.previewing(); ok {
+			hint += " · enter list"
 		}
 		out = append(out, "", hintStyle.Render(hint))
 	}
@@ -390,8 +575,8 @@ func (a App) sideStrip(width int) string {
 	hint := ""
 	if len(rows) > 1 {
 		hint = "  [ ] move"
-		if cur >= 0 && !rows[cur].current {
-			hint = "  enter open"
+		if _, ok := a.previewing(); ok {
+			hint = "  enter list"
 		}
 		hint = hintStyle.Render(hint)
 	}

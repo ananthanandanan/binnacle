@@ -166,6 +166,17 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 	}
+	if it, ok := a.previewing(); ok {
+		switch msg.String() {
+		case "q", "[", "]", "enter", "up", "k", "down", "j", "home", "g", "end", "G":
+		case "esc":
+			v.sideMoved, v.offset = false, 0
+			return a, nil
+		default:
+			v.note = "That key is for " + v.target.Name + ": esc goes back to it from " + it.label + "."
+			return a, nil
+		}
+	}
 	switch msg.String() {
 	case "q":
 		return a, tea.Quit
@@ -236,9 +247,9 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		return a, tea.SetClipboard(strings.Join(cmds, "\n"))
 	case "[":
-		return a.moveSide(-1), nil
+		return a.moveSide(-1)
 	case "]":
-		return a.moveSide(+1), nil
+		return a.moveSide(+1)
 	case "enter":
 		return a.openSide()
 	case "up", "k":
@@ -274,6 +285,10 @@ func (a App) serviceBody() string {
 		width -= sideWidth + 3 // the column and " │ "
 	}
 	lines := a.serviceLines(width)
+	preview, previewing := a.previewing()
+	if previewing {
+		lines = a.previewLines(preview, width)
+	}
 
 	var below []string
 	switch {
@@ -311,6 +326,9 @@ func (a App) serviceBody() string {
 	}
 	if v.asking != nil {
 		keys = "y read · n cancel · q quit"
+	}
+	if previewing {
+		keys = scroll + "[ ] move · enter open its list · esc back to " + v.target.Name + " · q quit"
 	}
 	room = max(1, room)
 	offset := min(v.offset, max(0, len(lines)-room))

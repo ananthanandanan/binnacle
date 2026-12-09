@@ -12,7 +12,7 @@ call, read only after a yes). Products and environments are built: `internal/gro
 things by config, tags, name, then profile (production always wins), the top bar shows environment
 badges, and `:groups` explains it; the config keys are in `docs/config.md`. The Service screen
 shows its product's parts by environment (a column from 100 columns wide, else a line; `[` `]`
-move through it, `enter` opens a row). Next: the Home product × environment grid (see design.md).
+move through it and the right side follows, `enter` opens a row's list). Next: the Home product × environment grid (see design.md).
 
 ## Rules
 
