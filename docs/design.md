@@ -175,6 +175,22 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
 4b. Products and environments: tags, names, the config file, the top bar badge, `:groups`.
    (Built.) The Service screen's product column or line, with `[` `]`. (Built.) The Home grid of
    products by environment, with risks in Needs attention. (Built.)
+
+Next, in this order:
+
+1. Check phases 4 and 4b against a real account. The demo cannot show the edge cases. Open
+   questions: whether CloudTrail's per-service lookup needs the full ARN, and whether IAM events
+   show outside us-east-1.
+2. Login, files, and website as parts of a product (Cognito, S3, Amplify), in the Service column
+   and the Home grid, for each environment.
+3. Link a database to the services that read its address from a secret, through CloudFormation
+   exports and imports ("via stack export"). It reads no secret value.
+4. `guess: false` in the config file, for teams whose plain names are not production.
+
+Later: CPU and memory on the Service screen (CloudWatch bills it, so it asks first), the map view,
+Amplify, export, and `o` to open the AWS console page for what is on screen (useful only as a
+way out, since Binnacle exists so you need the console less).
+
 5. Maybe: safe actions on non-production only, with confirmation.
 
 ## Look before building

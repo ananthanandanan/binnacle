@@ -13,7 +13,9 @@ things by config, tags, name, then profile (production always wins), the top bar
 badges, and `:groups` explains it; the config keys are in `docs/config.md`. The Service screen
 shows its product's parts by environment (a column from 100 columns wide, else a line; `[` `]`
 move through it and the right side follows, `enter` opens a row's list). Home opens on a product × environment grid when a profile holds more than one environment (`tab`
-for the list). Next: M10, `o` opens the AWS console page for what is on screen.
+for the list). Next, in order: check phases 4 and 4b on a real account (ask before each call), then login,
+files, and website parts (Cognito, S3, Amplify), then database links through CloudFormation
+exports, then `guess: false`. The console link (`o`) is moved to "later" (see design.md, Phases).
 
 ## Rules
 
