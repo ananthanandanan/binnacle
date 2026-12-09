@@ -12,10 +12,11 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # Linux only: macOS runners on a private repo often wait in the queue
+    # until GitHub cancels them. Binnacle is pure Go, so the macOS builds are
+    # checked by cross-building below.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -34,3 +35,9 @@ jobs:
 
       - name: Test
         run: go test ./...
+
+      - name: Build for macOS (arm64 and amd64)
+        run: |
+          GOOS=darwin GOARCH=arm64 go vet ./...
+          GOOS=darwin GOARCH=arm64 go build -o /dev/null .
+          GOOS=darwin GOARCH=amd64 go build -o /dev/null .
