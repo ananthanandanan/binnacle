@@ -21,8 +21,8 @@ func TestGridIsFirstWithManyEnvs(t *testing.T) {
 	view := flat(a.View().Content)
 	for _, want := range []string{
 		"Products (4) · read at",
-		"PRODUCT ▸STAGING",
-		"› helpdesk ◐ api 0/1 ● db 049b154 deploying",
+		"PRODUCT ▸ STAGING",
+		"› helpdesk ▸ ◐ api 0/1 ● db 049b154 deploying",
 		"storefront ● api 1/1 ● web ● db 298c84d 2h",
 		"1 of 3 environments shown: ←→ for the others.",
 		"Needs attention",
@@ -45,7 +45,7 @@ func TestGridMoveAndOpen(t *testing.T) {
 	a := demoHomeOf(t, "acme-main")
 	// → shows production; enter opens helpdesk's service there.
 	a, _ = press(t, a, tea.KeyPressMsg{Code: tea.KeyRight})
-	if view := flat(a.View().Content); !strings.Contains(view, "PRODUCT ▸PRODUCTION") || !strings.Contains(view, "● api 2/2 ● db 7d8242f 14d") {
+	if view := flat(a.View().Content); !strings.Contains(view, "PRODUCT ▸ PRODUCTION") || !strings.Contains(view, "● api 2/2 ● db 7d8242f 14d") {
 		t.Errorf("→ should show production:\n%s", a.View().Content)
 	}
 	a, _ = press(t, a, enter)
@@ -90,7 +90,7 @@ func TestGridWide(t *testing.T) {
 		m, _ := a.Update(tea.WindowSizeMsg{Width: w, Height: 24})
 		a = m.(App)
 		view := flat(a.View().Content)
-		if !strings.Contains(view, "PRODUCT ▸STAGING PRODUCTION NO ENV") || strings.Contains(view, "environments shown") {
+		if !strings.Contains(view, "PRODUCT ▸ STAGING PRODUCTION NO ENV") || strings.Contains(view, "environments shown") {
 			t.Errorf("at %d every environment should show:\n%s", w, a.View().Content)
 		}
 		fitsIn(t, "wide grid", a.View().Content, w)

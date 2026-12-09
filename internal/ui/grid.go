@@ -247,15 +247,24 @@ func (a App) gridTable(g gridData, width int) (out string, all bool) {
 		for _, e := range envs {
 			name := gridEnvName(e)
 			if e == g.envs[col] {
-				name = "▸" + name
+				name = "▸ " + name
 			}
 			header = append(header, name, "")
 		}
 		var rows [][]string
-		for _, product := range g.products {
+		for i, product := range g.products {
 			row := []string{product}
 			for _, e := range envs {
 				parts, version := a.cellText(g.cells[product][e], now)
+				// The highlighted cell gets a mark, so it is clear that
+				// ↑↓ moves in this column and ←→ changes the column.
+				if e == g.envs[col] {
+					mark := "  "
+					if i == v.row {
+						mark = a.colored("▸ ", colorAccent)
+					}
+					parts = mark + parts
+				}
 				row = append(row, parts, version)
 			}
 			rows = append(rows, row)
