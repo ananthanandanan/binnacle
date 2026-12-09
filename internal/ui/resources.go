@@ -34,11 +34,20 @@ type resourceFuncs struct {
 	stackOf inventory.StackOfFunc
 	dbs     inventory.DatabasesFunc
 	secrets inventory.SecretNamesFunc
+	parts   inventory.PartsFunc
+	stackPt inventory.StackPartsFunc
 }
 
 // WithStacks sets how the app lists stacks and finds a service's stack.
 func (a App) WithStacks(list inventory.StacksFunc, of inventory.StackOfFunc) App {
 	a.rf.stacks, a.rf.stackOf = list, of
+	return a
+}
+
+// WithParts sets how the app lists logins, files, and websites, and finds
+// the ones a stack made.
+func (a App) WithParts(list inventory.PartsFunc, of inventory.StackPartsFunc) App {
+	a.rf.parts, a.rf.stackPt = list, of
 	return a
 }
 

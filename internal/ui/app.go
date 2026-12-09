@@ -340,13 +340,17 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case sideMsg:
 		if msg.key == a.side.key {
-			a.side.dbs, a.side.stacks, a.side.loading = msg.dbs, msg.stacks, false
+			a.side.dbs, a.side.stacks, a.side.parts, a.side.loading = msg.dbs, msg.stacks, msg.parts, false
 		}
-		return a, nil
+		return a.madeCmd()
+
+	case madeMsg:
+		return a.loadedMade(msg), nil
 
 	case stackMsg:
 		if a.screen == screenService && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
 			a.svc.stack, a.svc.stackFound, a.svc.stackErr, a.svc.stackLoading = msg.stack, msg.found, msg.err, false
+			return a.madeCmd()
 		}
 		return a, nil
 

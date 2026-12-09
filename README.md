@@ -33,13 +33,19 @@ long AWS CLI commands or walls of JSON.
   read it. At 120 columns or more it sits beside the grid when everything fits.
 - Show a service's product next to it: its other services and databases, by environment
   (`storefront · STAGING [api] web db · PRODUCTION api web db`). On a screen 100 columns or wider
-  it is a column on the left, which also lists the product's stacks with their health and how
-  many secrets each environment reads. `[` and `]` move through its rows, and the right side
+  it is a column on the left, which also lists the product's logins (Cognito user pools), files
+  (S3 buckets), and websites (Amplify branches), its stacks with their health, and how many
+  secrets each environment reads. A login, bucket, or website belongs to the product when its
+  name or tags say so, or when one of the product's stacks made it, whatever its name. `[` and `]` move through its rows, and the right side
   follows: a service opens, and a database, stack, or the secrets show their details there (for
   secrets, names and keys only, with one from another environment marked). `enter` opens that
   row's list with it picked; `esc` comes back.
-  It reads the databases and stacks once per profile and region (`rds:DescribeDBInstances`,
-  `rds:DescribeDBClusters`, `cloudformation:DescribeStacks`; all free).
+  It reads them once per profile and region (`rds:DescribeDBInstances`, `rds:DescribeDBClusters`,
+  `cloudformation:DescribeStacks`, `cognito-idp:ListUserPools`, `amplify:ListApps` and
+  `ListBranches`, all free, and `s3:ListBuckets`, which S3 bills as a list request: about $0.005
+  per 1,000), and which of these the product's stacks made (`cloudformation:ListStackResources`,
+  free, one call per stack). On Home, the grid's cells name them too ("files login site"), or
+  count them ("+3") when the screen is narrow.
 - Show an ECS service's tasks (`t` on a service): which are running or starting, and why recent
   ones stopped, with each container's exit code. `l` reads one task's logs.
 - Watch an ECS deploy (`w` on a service): the new version and its image, new tasks starting, the

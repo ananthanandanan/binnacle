@@ -21,7 +21,7 @@ func demoHomeOf(t *testing.T, profile string) App {
 			p = i
 		}
 	}
-	m, _ := NewApp(demo.Profiles()).WithLookup(demo.Lookup).WithList(demo.List).WithDetail(demo.Detail).WithSecrets(demo.Secret).WithLogs(demo.Logs).WithTasks(demo.Tasks).WithRollout(demo.Rollout).WithStacks(demo.Stacks, demo.StackOf).WithDatabases(demo.Databases).WithSecretNames(demo.SecretNames).WithChanges(demo.Changes).WithScans(demo.Scans).WithCost(demo.Cost).
+	m, _ := NewApp(demo.Profiles()).WithLookup(demo.Lookup).WithList(demo.List).WithDetail(demo.Detail).WithSecrets(demo.Secret).WithLogs(demo.Logs).WithTasks(demo.Tasks).WithRollout(demo.Rollout).WithStacks(demo.Stacks, demo.StackOf).WithDatabases(demo.Databases).WithParts(demo.Parts, demo.StackParts).WithSecretNames(demo.SecretNames).WithChanges(demo.Changes).WithScans(demo.Scans).WithCost(demo.Cost).
 		Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	a := m.(App)
 	for range p {

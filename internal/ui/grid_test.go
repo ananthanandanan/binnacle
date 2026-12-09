@@ -22,8 +22,8 @@ func TestGridIsFirstWithManyEnvs(t *testing.T) {
 	for _, want := range []string{
 		"Products (4) · read at",
 		"PRODUCT ▸ STAGING",
-		"› helpdesk ▸ ◐ api 0/1 ● db 049b154 deploying",
-		"storefront ● api 1/1 ● web ● db 298c84d 2h",
+		"› helpdesk ▸ ◐ api 0/1 ● db +3 049b154 deploying",
+		"storefront ● api 1/1 ● web ● db +2 298c84d 2h",
 		"1 of 3 environments shown: ←→ for the others.",
 		"Needs attention",
 		"helpdesk-db-staging: not encrypted at rest",
@@ -45,7 +45,7 @@ func TestGridMoveAndOpen(t *testing.T) {
 	a := demoHomeOf(t, "acme-main")
 	// → shows production; enter opens helpdesk's service there.
 	a, _ = press(t, a, tea.KeyPressMsg{Code: tea.KeyRight})
-	if view := flat(a.View().Content); !strings.Contains(view, "PRODUCT ▸ PRODUCTION") || !strings.Contains(view, "● api 2/2 ● db 7d8242f 14d") {
+	if view := flat(a.View().Content); !strings.Contains(view, "PRODUCT ▸ PRODUCTION") || !strings.Contains(view, "● api 2/2 ● db +3 7d8242f 14d") {
 		t.Errorf("→ should show production:\n%s", a.View().Content)
 	}
 	a, _ = press(t, a, enter)

@@ -118,7 +118,7 @@ func TestOpenFromColumn(t *testing.T) {
 	a = m.(App)
 	a, _ = press(t, a, esc) // from the database row back to the service
 	for range 10 {
-		if it, ok := a.previewing(); ok && it.order == 2 {
+		if it, ok := a.previewing(); ok && it.order == rowStack {
 			break
 		}
 		a, _ = press(t, a, runes("]"))
@@ -246,5 +246,66 @@ func TestDatabaseLinkedBySettings(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("want a db row named staging in staging: %+v", rows)
+	}
+}
+
+func TestProductParts(t *testing.T) {
+	a := demoHomeOf(t, "acme-main")
+	// The grid shows them from Home: storefront's login only its stack
+	// ties to storefront; CDK's bucket belongs to no product.
+	if g := a.gridOf(); len(g.cells["storefront"][g.envs[0]].parts) != 2 {
+		t.Errorf("storefront in %s should have a login and files: %+v", g.envs[0].Name, g.cells["storefront"][g.envs[0]].parts)
+	}
+	if view := flat(a.View().Content); !strings.Contains(view, "● db +3") {
+		t.Errorf("at 80 columns, helpdesk's cell should count its parts:\n%s", a.View().Content)
+	}
+	m, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 24})
+	if view := flat(m.(App).View().Content); !strings.Contains(view, "● db files login site") {
+		t.Errorf("wide, helpdesk's cell should name its parts:\n%s", m.(App).View().Content)
+	}
+
+	a = openNamed(t, a, "storefront-staging-web")
+	m, _ = a.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	a = m.(App)
+	_, gs, _ := a.productParts()
+	var got []string
+	for _, it := range gs[0].items {
+		if it.order == rowPart {
+			got = append(got, it.label+"/"+it.kind+"/"+it.via)
+		}
+	}
+	if want := "acme-images/S3/storefront-staging login/Cognito/storefront-staging"; strings.Join(got, " ") != want {
+		t.Errorf("storefront's staging parts = %q, want %q", strings.Join(got, " "), want)
+	}
+	for range 10 {
+		if it, ok := a.previewing(); ok && it.order == rowPart && it.kind == "Cognito" {
+			break
+		}
+		a, _ = press(t, a, runes("]"))
+	}
+	view := ansi.Strip(a.View().Content)
+	for _, want := range []string{"Cognito user pool", "Pool ID", "Made by the stack storefront-staging", "[ ] move · esc back"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("the login's details should show %q:\n%s", want, view)
+		}
+	}
+	fitsIn(t, "login preview", a.View().Content, 120)
+	if a, _ = press(t, a, enter); a.screen != screenService || !strings.Contains(a.svc.note, "no list of their own") {
+		t.Errorf("enter on a login should say it has no list: %v %q", a.screen, a.svc.note)
+	}
+
+	// Helpdesk's website: one Amplify app, its branches in each environment.
+	a = openNamed(t, demoHomeOf(t, "acme-main"), "helpdesk-api-production")
+	_, gs, _ = a.productParts()
+	sites := map[string]string{}
+	for _, g := range gs {
+		for _, it := range g.items {
+			if it.order == rowPart && it.kind == "Amplify" {
+				sites[g.env.Name] = it.part.Branch
+			}
+		}
+	}
+	if sites["staging"] != "staging" || sites["production"] != "main" {
+		t.Errorf("helpdesk-portal's branches by environment = %v", sites)
 	}
 }

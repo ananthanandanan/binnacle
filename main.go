@@ -94,7 +94,10 @@ func run() error {
 	// rds:DescribeDBClusters and DescribeDBInstances,
 	// secretsmanager:ListSecrets and ssm:DescribeParameters; names only, and
 	// ListSecrets is billed at about $0.05 per 10,000 calls),
-	// cloudtrail:LookupEvents for Who changed what (free; one page at a
+	// for the product column and the Home grid, cognito-idp:ListUserPools,
+	// amplify:ListApps and ListBranches, cloudformation:ListStackResources
+	// (all free), and s3:ListBuckets (S3 bills it as a list request, about
+	// $0.005 per 1,000), cloudtrail:LookupEvents for Who changed what (free; one page at a
 	// time), ecr:DescribeImageScanFindings for Risks, and, only
 	// when the user presses v on the Settings diff and says yes, reading the
 	// secrets on it
@@ -105,7 +108,7 @@ func run() error {
 	app = withCache(app, awsid.Lookup, inventory.List, inventory.Describe).WithLogs(logs.Read).
 		WithTasks(inventory.Tasks).WithRollout(inventory.ReadRollout).WithSecrets(secrets.Read).
 		WithStacks(inventory.Stacks, inventory.StackOf).WithDatabases(inventory.Databases).
-		WithSecretNames(inventory.SecretNames).WithChanges(changes.Read).
+		WithParts(inventory.Parts, inventory.StackParts).WithSecretNames(inventory.SecretNames).WithChanges(changes.Read).
 		WithScans(risks.Scans).WithCost(cost.Read).WithConfig(cfg)
 	_, err = tea.NewProgram(app).Run()
 	return err
@@ -126,7 +129,7 @@ func runDemo(profileFlag string, cfg groups.Config) error {
 	}
 	app = withCache(app, demo.Lookup, demo.List, demo.Detail).WithLogs(demo.Logs).WithDemo().
 		WithTasks(demo.Tasks).WithRollout(demo.Rollout).WithSecrets(demo.Secret).
-		WithStacks(demo.Stacks, demo.StackOf).WithDatabases(demo.Databases).WithSecretNames(demo.SecretNames).
+		WithStacks(demo.Stacks, demo.StackOf).WithDatabases(demo.Databases).WithParts(demo.Parts, demo.StackParts).WithSecretNames(demo.SecretNames).
 		WithChanges(demo.Changes).WithScans(demo.Scans).WithCost(demo.Cost).WithConfig(cfg)
 	_, err = tea.NewProgram(app).Run()
 	return err

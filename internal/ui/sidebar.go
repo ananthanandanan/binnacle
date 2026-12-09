@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,21 +20,29 @@ import (
 )
 
 // The Service screen shows the open service's product: its other services,
-// its databases, stacks, and secrets, by environment. On a wide screen it is
+// its databases, logins, files, websites, stacks, and secrets, by
+// environment. On a wide screen it is
 // a column on the left; on a narrow one, a line at the top. [ and ] move a
 // highlight through its rows, and enter opens the highlighted one: a
 // service on its Service screen, a database, stack, or secrets on their
 // list with it picked, from where esc comes back. It uses Home's list (each
 // service's settings name its secrets and database hosts), and reads the
-// databases and stacks once per profile and region, in the background,
-// with free calls.
+// databases, stacks, logins, files, and websites once per profile and
+// region, in the background (all free but S3's list of buckets, which costs
+// a fraction of a cent), and which of those the product's stacks made.
 
-// sideData are the databases and stacks read for the product column.
+// sideData are the databases, stacks, and parts read for the product
+// column and the Home grid.
 type sideData struct {
 	key     string // profile and region they were read for
 	loading bool
 	dbs     []inventory.Database
 	stacks  []inventory.Stack
+	parts   []inventory.Part
+	// made are the parts each stack made, for the stacks read so far;
+	// asked are the stacks asked about.
+	made  map[string][]inventory.StackPart
+	asked map[string]bool
 }
 
 // sideMsg is the answer to reading them.
@@ -41,6 +50,13 @@ type sideMsg struct {
 	key    string
 	dbs    []inventory.Database
 	stacks []inventory.Stack
+	parts  []inventory.Part
+}
+
+// madeMsg is the answer to which parts some stacks made.
+type madeMsg struct {
+	key  string
+	made map[string][]inventory.StackPart
 }
 
 // sideCmd reads the databases and stacks, unless they were read for this
@@ -48,7 +64,7 @@ type sideMsg struct {
 // lists empty: they only add rows.
 func (a App) sideCmd(fresh bool) (App, tea.Cmd) {
 	key := a.profile.Name + "@" + a.profile.Region
-	if (a.side.key == key && !fresh) || (a.rf.dbs == nil && a.rf.stacks == nil) {
+	if (a.side.key == key && !fresh) || (a.rf.dbs == nil && a.rf.stacks == nil && a.rf.parts == nil) {
 		return a, nil
 	}
 	a.side = sideData{key: key, loading: true}
@@ -73,9 +89,112 @@ func (a App) sideCmd(fresh bool) (App, tea.Cmd) {
 				}
 			})
 		}
+		if rf.parts != nil {
+			wg.Go(func() {
+				if l, err := rf.parts(ctx, profile); err == nil {
+					msg.parts = l.Parts
+				}
+			})
+		}
 		wg.Wait()
 		return msg
 	}
+}
+
+// madeCmd reads which parts some stacks made, for the stacks not asked
+// about yet: on the Service screen, the open product's stacks; on Home,
+// the stacks whose names give a product on it. Each stack is one free
+// call.
+func (a App) madeCmd() (App, tea.Cmd) {
+	if a.rf.stackPt == nil || a.side.key == "" {
+		return a, nil
+	}
+	var names []string
+	switch a.screen {
+	case screenService:
+		_, gs, _ := a.productParts()
+		for _, g := range gs {
+			for _, it := range g.items {
+				if it.order == rowStack && !a.side.asked[it.name] {
+					names = append(names, it.name)
+				}
+			}
+		}
+	case screenHome:
+		srt := a.sorter()
+		products := map[string]bool{}
+		for _, s := range a.home.snap.Services {
+			if p := srt.PlaceItem(itemOf(s)).Product; p != "" {
+				products[p] = true
+			}
+		}
+		for _, st := range a.side.stacks {
+			if st.Nested || a.side.asked[st.Name] {
+				continue
+			}
+			p := srt.Place(st.Name, nil).Product
+			if !products[p] {
+				for product := range products {
+					if groups.Mentions(st.Name, product) {
+						p = product
+					}
+				}
+			}
+			if products[p] {
+				names = append(names, st.Name)
+			}
+		}
+	}
+	if len(names) == 0 {
+		return a, nil
+	}
+	asked := maps.Clone(a.side.asked)
+	if asked == nil {
+		asked = map[string]bool{}
+	}
+	for _, n := range names {
+		asked[n] = true
+	}
+	a.side.asked = asked
+	key, profile, pin, of := a.side.key, a.profile.Name, a.pin(), a.rf.stackPt
+	return a, func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
+		defer cancel()
+		ctx = pin.ctx(ctx, profile)
+		msg := madeMsg{key: key, made: map[string][]inventory.StackPart{}}
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		slots := make(chan struct{}, 4) // CloudFormation allows a few calls a second
+		for _, n := range names {
+			wg.Go(func() {
+				slots <- struct{}{}
+				defer func() { <-slots }()
+				made, err := of(ctx, profile, n)
+				if err != nil {
+					return // the stack still shows; only its parts are unknown
+				}
+				mu.Lock()
+				msg.made[n] = made
+				mu.Unlock()
+			})
+		}
+		wg.Wait()
+		return msg
+	}
+}
+
+// loadedMade keeps the answer to madeCmd.
+func (a App) loadedMade(msg madeMsg) App {
+	if msg.key != a.side.key {
+		return a
+	}
+	made := maps.Clone(a.side.made)
+	if made == nil {
+		made = map[string][]inventory.StackPart{}
+	}
+	maps.Copy(made, msg.made)
+	a.side.made = made
+	return a
 }
 
 const (
@@ -83,17 +202,28 @@ const (
 	sideWidth = 26  // the column's width
 )
 
+// The kinds of row, in the order they show in an environment.
+const (
+	rowService = iota
+	rowDB
+	rowPart // a login, files, or website
+	rowStack
+	rowSecrets
+)
+
 // sideItem is one thing of the product.
 type sideItem struct {
 	label   string             // its part, like api, or its name without environment words
 	kind    string             // like ECS or RDS, or the count of secrets
 	svc     *inventory.Service // nil for anything but a service
-	order   int                // services, databases, stacks, then secrets
+	order   int                // rowService, rowDB, and so on
 	mark    string             // a status mark, for a stack
 	current bool               // the open service
 	name    string             // a database's or stack's full name
 	env     groups.Env
 	users   []inventory.Service // for secrets: the services that read them
+	part    inventory.Part      // for a login, files, or website
+	via     string              // for one: the stack that made it, if that is how it was found
 }
 
 // sideGroup is one environment's things.
@@ -178,7 +308,7 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 		if p.Product == "" {
 			lbl = "db" // its name is only an environment word
 		}
-		add(e, sideItem{label: lbl, kind: "RDS", order: 1, name: name})
+		add(e, sideItem{label: lbl, kind: "RDS", order: rowDB, name: name})
 	}
 	for _, s := range services {
 		p := srt.PlaceItem(itemOf(s))
@@ -209,17 +339,19 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 	}
 	// Stacks: the open service's own, then any other naming the product.
 	targetEnv := srt.PlaceItem(itemOf(target)).Env
-	seenStack := map[string]bool{}
+	stackEnv := map[string]groups.Env{}
+	var stackNames []string
 	addStack := func(st inventory.Stack, e groups.Env) {
-		if seenStack[st.Name] {
+		if _, ok := stackEnv[st.Name]; ok {
 			return
 		}
-		seenStack[st.Name] = true
+		stackEnv[st.Name] = e
+		stackNames = append(stackNames, st.Name)
 		label := srt.Bare(st.Name)
 		if rest, ok := strings.CutPrefix(label, product+"-"); ok {
 			label = rest // in the product's column, its name adds nothing
 		}
-		add(e, sideItem{label: label, kind: "stack", order: 2, mark: a.stackMark(st.Status), name: st.Name})
+		add(e, sideItem{label: label, kind: "stack", order: rowStack, mark: a.stackMark(st.Status), name: st.Name})
 	}
 	if a.svc.stackFound {
 		// The service's own stack: by its own name, else the service's
@@ -235,10 +367,41 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 			addStack(st, e)
 		}
 	}
+	// Logins, files, and websites: first those the product's stacks made,
+	// in the stack's environment unless their own name or tags say one;
+	// then any other whose name or tags give the product.
+	seenPart := map[string]bool{}
+	addPart := func(pt inventory.Part, e groups.Env, via string) {
+		key := string(pt.Kind) + "/" + pt.ID + "/" + pt.Branch
+		if seenPart[key] {
+			return
+		}
+		seenPart[key] = true
+		add(e, sideItem{label: partLabel(srt, pt, product), kind: pt.Kind.Service(), order: rowPart, name: pt.Name, part: pt, via: via})
+	}
+	for _, st := range stackNames {
+		for _, made := range a.side.made[st] {
+			for _, pt := range a.side.parts {
+				if !made.Made(pt) {
+					continue
+				}
+				e := srt.Place(pt.PlaceName(), pt.Tags).Env
+				if e.Name == "" {
+					e = stackEnv[st]
+				}
+				addPart(pt, e, st)
+			}
+		}
+	}
+	for _, pt := range a.side.parts {
+		if e, ok := envOf(pt.PlaceName(), pt.Tags); ok {
+			addPart(pt, e, "")
+		}
+	}
 	// Secrets: how many the product's services read, in each environment.
 	for e, ids := range secretsBy {
 		if len(ids) > 0 {
-			byEnv[e] = append(byEnv[e], sideItem{label: "secrets", kind: strconv.Itoa(len(ids)), order: 3, env: e, users: usersBy[e]})
+			byEnv[e] = append(byEnv[e], sideItem{label: "secrets", kind: strconv.Itoa(len(ids)), order: rowSecrets, env: e, users: usersBy[e]})
 		}
 	}
 	if n < 2 {
@@ -270,7 +433,7 @@ func (a App) sideRows() (rows []sideItem, cur int) {
 	open := 0
 	for _, g := range gs {
 		for _, it := range g.items {
-			if !wide && it.order > 1 {
+			if !wide && it.order > rowDB {
 				continue
 			}
 			if it.current {
@@ -327,7 +490,11 @@ func (a App) openSide() (App, tea.Cmd) {
 		a.svc.note = "[ ] pick a database, stack, or secrets row; enter then opens its list."
 		return a, nil
 	}
-	kind := map[int]resKind{1: resDatabases, 2: resStacks, 3: resSecrets}[it.order]
+	if it.order == rowPart {
+		a.svc.note = "Logins, files, and websites have no list of their own yet: the right side shows what was read."
+		return a, nil
+	}
+	kind := map[int]resKind{rowDB: resDatabases, rowStack: resStacks, rowSecrets: resSecrets}[it.order]
 	product, _, _ := a.productParts()
 	a, cmd := a.openResources(kind)
 	a.res.back, a.res.pick = true, it.name
@@ -358,7 +525,7 @@ func (a App) previewLines(it sideItem, width int) []string {
 		env = hintStyle.Render(envName(it.env))
 	}
 	switch it.order {
-	case 1:
+	case rowDB:
 		d, found := a.findDB(it.name)
 		kind := "instance"
 		if d.Cluster {
@@ -402,7 +569,9 @@ func (a App) previewLines(it sideItem, width int) []string {
 		}
 		out = append(out, "")
 		add("Found by its address in plain settings. A service that reads the address from a secret (like AWS's standard database secret) does not show here.", hintStyle)
-	case 2:
+	case rowPart:
+		out = append(out, a.partLines(it, env, width)...)
+	case rowStack:
 		st, found := a.findStack(it.name)
 		out = append(out, boldStyle.Render(it.name)+"  "+env, "CloudFormation stack")
 		if !found {
@@ -424,11 +593,76 @@ func (a App) previewLines(it sideItem, width int) []string {
 			out = append(out, "")
 			out = append(out, wrap("Why it failed: "+st.Reason, width, "  ", hintStyle)...)
 		}
-	case 3:
+	case rowSecrets:
 		product, _, _ := a.productParts()
 		out = append(out, boldStyle.Render("Secrets read by "+product)+"  "+env, hintStyle.Render("Names and keys only, from the services' settings. No value is read."))
 		out = append(out, a.secretRefLines(it, width)...)
 	}
+	return out
+}
+
+// partLabel is a login's, files', or website's label in its product: its
+// name without the product and environment words, or its kind ("login")
+// when that leaves nothing, or when its name does not say the product
+// (like a name a stack made up).
+func partLabel(srt groups.Sorter, pt inventory.Part, product string) string {
+	if !groups.Mentions(pt.Name, product) && srt.Place(pt.Name, pt.Tags).Product != product {
+		return string(pt.Kind)
+	}
+	// The product's name, wherever it is in the name: in its own column
+	// it adds nothing ("acme-storefront-images" is "acme-images").
+	label := "-" + srt.Bare(pt.Name) + "-"
+	label = strings.Trim(strings.ReplaceAll(label, "-"+product+"-", "-"), "-")
+	if label == "" {
+		return string(pt.Kind)
+	}
+	return label
+}
+
+// partLines are a login's, files', or website's details: what was read
+// with the list, and how it was found to be the product's.
+func (a App) partLines(it sideItem, env string, width int) []string {
+	pt := it.part
+	what := map[inventory.PartKind]string{
+		inventory.PartLogin: "Cognito user pool · sign-in for the product's users",
+		inventory.PartFiles: "S3 bucket · files",
+		inventory.PartSite:  "Amplify app · website",
+	}[pt.Kind]
+	out := []string{boldStyle.Render(pt.Name) + "  " + env, what, ""}
+	now := time.Now()
+	var facts [][2]string
+	switch pt.Kind {
+	case inventory.PartLogin:
+		facts = append(facts, [2]string{"Pool ID", pt.ID})
+	case inventory.PartSite:
+		if pt.Branch != "" {
+			b := pt.Branch
+			if pt.Stage != "" {
+				b += " (stage " + strings.ToLower(pt.Stage) + ")"
+			}
+			facts = append(facts, [2]string{"Branch", b})
+		}
+		if pt.URL != "" {
+			facts = append(facts, [2]string{"Address", pt.URL})
+		}
+		if pt.Repo != "" {
+			facts = append(facts, [2]string{"Source", pt.Repo})
+		}
+		facts = append(facts, [2]string{"App ID", pt.ID})
+	}
+	if !pt.Created.IsZero() {
+		facts = append(facts, [2]string{"Made", ago(now, pt.Created)})
+	}
+	if !pt.Updated.IsZero() && pt.Updated.After(pt.Created.Add(time.Minute)) {
+		facts = append(facts, [2]string{"Changed", ago(now, pt.Updated)})
+	}
+	out = append(out, a.pairs(facts)...)
+	out = append(out, "")
+	found := "Its name or tags give the product."
+	if it.via != "" {
+		found = "Made by the stack " + it.via + ", which is the product's."
+	}
+	out = append(out, wrap(found+" Read from the list only: its settings and contents are not read.", width, "", hintStyle)...)
 	return out
 }
 
@@ -551,7 +785,7 @@ func (a App) sideColumn() []string {
 	}
 	if len(rows) > 1 {
 		hint := "[ ] move"
-		if _, ok := a.previewing(); ok {
+		if it, ok := a.previewing(); ok && it.order != rowPart {
 			hint += " · enter list"
 		}
 		out = append(out, "", hintStyle.Render(hint))
@@ -572,8 +806,8 @@ func (a App) sideStrip(width int) string {
 	for _, g := range gs {
 		var names []string
 		for _, it := range g.items {
-			if it.order > 1 {
-				continue // stacks and secrets: the column only
+			if it.order > rowDB {
+				continue // the rest: the column only
 			}
 			name := it.label
 			if it.current {
@@ -601,7 +835,7 @@ func (a App) sideStrip(width int) string {
 	hint := ""
 	if len(rows) > 1 {
 		hint = "  [ ] move"
-		if _, ok := a.previewing(); ok {
+		if it, ok := a.previewing(); ok && it.order != rowPart {
 			hint = "  enter list"
 		}
 		hint = hintStyle.Render(hint)

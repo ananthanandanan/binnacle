@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -36,6 +37,7 @@ type gridCell struct {
 	services []inventory.Service
 	labels   []string
 	dbs      []inventory.Database
+	parts    []inventory.Part // logins, files, and websites
 }
 
 // gridData is the products, the environments, and each cell.
@@ -110,6 +112,56 @@ func (a App) gridOf() gridData {
 				}
 				cell(p.Product, e).dbs = append(cell(p.Product, e).dbs, d)
 			}
+		}
+	}
+	// Logins, files, and websites join the cell of a product a stack of
+	// theirs belongs to (for the stacks read so far), or whose name they
+	// carry; in their own environment, else the stack's, else the guess.
+	productOf := func(name string, tags map[string]string) string {
+		if p := srt.Place(name, tags).Product; g.cells[p] != nil {
+			return p
+		}
+		for _, product := range g.products {
+			if groups.Mentions(name, product) {
+				return product
+			}
+		}
+		return ""
+	}
+	placed := map[string]bool{}
+	addPart := func(pt inventory.Part, product string, e groups.Env) {
+		key := string(pt.Kind) + "/" + pt.ID + "/" + pt.Branch
+		if placed[key] {
+			return
+		}
+		placed[key] = true
+		if own := srt.Place(pt.PlaceName(), pt.Tags).Env; own.Name != "" {
+			e = own
+		}
+		if e.Name == "" {
+			if ge, _, ok := srt.GuessFor(product); ok {
+				e = ge
+			}
+		}
+		c := cell(product, e)
+		c.parts = append(c.parts, pt)
+	}
+	for _, st := range slices.Sorted(maps.Keys(a.side.made)) {
+		product := productOf(st, nil)
+		if product == "" {
+			continue
+		}
+		for _, made := range a.side.made[st] {
+			for _, pt := range a.side.parts {
+				if made.Made(pt) {
+					addPart(pt, product, srt.Place(st, nil).Env)
+				}
+			}
+		}
+	}
+	for _, pt := range a.side.parts {
+		if product := productOf(pt.PlaceName(), pt.Tags); product != "" {
+			addPart(pt, product, groups.Env{})
 		}
 	}
 	slices.Sort(g.products)
@@ -242,6 +294,7 @@ func (a App) gridTable(g gridData, width int) (out string, all bool) {
 	if now.IsZero() {
 		now = time.Now()
 	}
+	brief := false // logins, files, and websites as a count, to fit
 	build := func(envs []groups.Env) ([]string, [][]string) {
 		header := []string{"PRODUCT"}
 		for _, e := range envs {
@@ -255,7 +308,7 @@ func (a App) gridTable(g gridData, width int) (out string, all bool) {
 		for i, product := range g.products {
 			row := []string{product}
 			for _, e := range envs {
-				parts, version := a.cellText(g.cells[product][e], now)
+				parts, version := a.cellText(g.cells[product][e], now, brief)
 				// The highlighted cell gets a mark, so it is clear that
 				// ↑↓ moves in this column and ←→ changes the column.
 				if e == g.envs[col] {
@@ -282,8 +335,13 @@ func (a App) gridTable(g gridData, width int) (out string, all bool) {
 		}
 		return total <= width
 	}
-	// As many environments as fit, around the highlighted one.
+	// Every environment if it fits, else with logins, files, and websites
+	// counted; else as many environments as fit, around the highlighted one.
 	header, rows := build(g.envs)
+	if !fits(header, rows) {
+		brief = true
+		header, rows = build(g.envs)
+	}
 	note := ""
 	if !fits(header, rows) {
 		for n := len(g.envs) - 1; n >= 1; n-- {
@@ -315,8 +373,9 @@ func gridEnvName(e groups.Env) string {
 }
 
 // cellText is one cell: its parts with their state, and its newest
-// version with when it went out.
-func (a App) cellText(c *gridCell, now time.Time) (parts, version string) {
+// version with when it went out. brief counts the logins, files, and
+// websites instead of naming them.
+func (a App) cellText(c *gridCell, now time.Time, brief bool) (parts, version string) {
 	if c == nil {
 		return hintStyle.Render("–"), ""
 	}
@@ -338,6 +397,28 @@ func (a App) cellText(c *gridCell, now time.Time) (parts, version string) {
 			mark = a.colored("◐", colorWarn)
 		}
 		out = append(out, mark+" db")
+	}
+	// Logins, files, and websites have no state to show: their kind, and
+	// how many when more than one; or, brief, only how many there are.
+	if brief && len(c.parts) > 0 {
+		out = append(out, hintStyle.Render(fmt.Sprintf("+%d", len(c.parts))))
+		c = &gridCell{services: c.services, labels: c.labels, dbs: c.dbs}
+	}
+	var kinds []string
+	n := map[inventory.PartKind]int{}
+	for _, pt := range c.parts {
+		if n[pt.Kind] == 0 {
+			kinds = append(kinds, string(pt.Kind))
+		}
+		n[pt.Kind]++
+	}
+	slices.Sort(kinds)
+	for _, k := range kinds {
+		text := k
+		if m := n[inventory.PartKind(k)]; m > 1 {
+			text += fmt.Sprintf("×%d", m)
+		}
+		out = append(out, hintStyle.Render(text))
 	}
 	// The newest deploy, or the one going on.
 	var newest *inventory.Service

@@ -88,7 +88,8 @@ func (a App) openService(s inventory.Service, fresh bool) (App, tea.Cmd) {
 	a.screen = screenService
 	a.svc = serviceView{describe: a.svc.describe, target: s, loading: true, stackLoading: a.rf.stackOf != nil}
 	a, side := a.sideCmd(fresh)
-	return a, tea.Batch(a.detailCmd(fresh), a.stackCmd(), side)
+	a, made := a.madeCmd()
+	return a, tea.Batch(a.detailCmd(fresh), a.stackCmd(), side, made)
 }
 
 // stackCmd finds the stack that made the open service, in the background.
@@ -329,6 +330,9 @@ func (a App) serviceBody() string {
 	}
 	if previewing {
 		keys = scroll + "[ ] move · enter open its list · esc back to " + v.target.Name + " · q quit"
+		if preview.order == rowPart {
+			keys = scroll + "[ ] move · esc back to " + v.target.Name + " · q quit"
+		}
 	}
 	room = max(1, room)
 	offset := min(v.offset, max(0, len(lines)-room))

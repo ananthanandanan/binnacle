@@ -53,7 +53,7 @@ and Ledger.
 | # | Screen | The question it answers | Needs the config file? |
 |---|---|---|---|
 | 1 | Home | Is everything up? With more than one environment, a grid: a row per product, a column per environment, each cell its parts with their state and the newest version and age (`←→` environment, `enter` open, `tab` the plain list). Below or, when it fits at 120 columns or more, beside it: Needs attention, with services in trouble, the risks from the free database and stack reads, and the month's cost if read. "Read at" shows when. | No. Tags, names, or the config file sort the grid. |
-| 2 | Service | What is this service doing? Tasks, deployment, health check, image, size, URL, stack. Its product's other services and databases, by environment, as a column on the left (100 columns or wider, adding stacks and secret counts) or a line at the top; databases and stacks are read once per profile and region, free; `[` and `]` move through its rows and the right side follows (a service opens; a database, stack, or the secrets show their details, secrets as names and keys only, one from another environment marked); `enter` opens that row's list with it picked, and `esc` comes back. A **Command behind this** box shows the AWS CLI calls the tool made, so every answer can be checked and the commands learned. | No |
+| 2 | Service | What is this service doing? Tasks, deployment, health check, image, size, URL, stack. Its product's other services and databases, by environment, as a column on the left (100 columns or wider, adding logins, files, and websites, stacks, and secret counts) or a line at the top. A login (Cognito user pool), files (S3 bucket in the region), or website (Amplify branch) is the product's by its name or tags, or because one of the product's stacks made it (`cloudformation:ListStackResources`). These are read once per profile and region, free but for `s3:ListBuckets` (about $0.005 per 1,000); `[` and `]` move through its rows and the right side follows (a service opens; a database, stack, or the secrets show their details, secrets as names and keys only, one from another environment marked); `enter` opens that row's list with it picked, and `esc` comes back. A **Command behind this** box shows the AWS CLI calls the tool made, so every answer can be checked and the commands learned. | No |
 | 3 | Logs | Why did that request fail? Live logs with a filter, a jump to all lines of one request, and a jump to the same time in the other environment. | No |
 | 4 | Deploy watch | I pushed. Did it land? `w` on an ECS service follows the rollout step by step: the new version and its image, new tasks starting, the load balancer's health checks (`elasticloadbalancing:DescribeTargetHealth`), the old version stopping, and done or failed with AWS's reason. It reads again every 5 seconds until the deploy ends. Later: the CI run, image push, and stack update before it, App Runner, and a notice when done. | No |
 | 5 | Settings diff | What is different between two services? Environment variables side by side. Secret-backed values show a short fingerprint, so you see same or different without the value. Catches "staging uses production's key". | No. You pick any two services, or the config file pairs them. |
@@ -178,11 +178,11 @@ Python with PyInstaller (large file, slow to start), Rust with Ratatui (works, b
 
 Next, in this order:
 
-1. Check phases 4 and 4b against a real account. The demo cannot show the edge cases. Open
+1. (Done by the owner.) Check phases 4 and 4b against a real account. The demo cannot show the edge cases. Open
    questions: whether CloudTrail's per-service lookup needs the full ARN, and whether IAM events
    show outside us-east-1.
-2. Login, files, and website as parts of a product (Cognito, S3, Amplify), in the Service column
-   and the Home grid, for each environment.
+2. (Built.) Login, files, and website as parts of a product (Cognito, S3, Amplify), in the Service
+   column and the Home grid, for each environment.
 3. Link a database to the services that read its address from a secret, through CloudFormation
    exports and imports ("via stack export"). It reads no secret value.
 4. `guess: false` in the config file, for teams whose plain names are not production.
