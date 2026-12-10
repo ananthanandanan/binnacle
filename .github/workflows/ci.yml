@@ -12,11 +12,12 @@ permissions:
 
 jobs:
   build:
+    # The required check. macOS runs in macos.yml, apart, since a Mac
+    # runner is not always free.
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    # A job that waits longer than this for a runner, or hangs, is stopped.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -37,10 +38,8 @@ jobs:
       - name: Test
         run: go test ./...
 
-      # The macOS runner is Apple silicon; this checks the Intel Mac build
-      # too, and both Mac builds when only Linux runs.
+      # Both Mac builds compile, whether or not a Mac runner is free.
       - name: Build for macOS (arm64 and amd64)
-        if: runner.os == 'Linux'
         run: |
           GOOS=darwin GOARCH=arm64 go build -o /dev/null .
           GOOS=darwin GOARCH=amd64 go build -o /dev/null .

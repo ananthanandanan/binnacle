@@ -16,8 +16,9 @@ move through it and the right side follows, `enter` opens a row's list). Home op
 for the list). Logins, files, and websites (Cognito, S3, Amplify) show in the column and the grid,
 found by name, tags, or the product's stacks. A database links to its services by plain settings,
 its own RDS secret, the same stack, a stack export, or its secret's stack (`inventory.Wiring`);
-`db?` marks a database address in a secret that nothing links. Next: `guess: false`,
-then the release and docs work. The console link (`o`) is moved to "later" (see design.md, Phases).
+`db?` marks a database address in a secret that nothing links. `guess: false` in the config
+turns off the guess that plain names are production. Next: the release and docs work
+(`docs/plan/release-and-docs.html`, kept out of git). The console link (`o`) is moved to "later" (see design.md, Phases).
 
 ## Rules
 

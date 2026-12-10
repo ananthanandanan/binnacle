@@ -1,0 +1,29 @@
+# Runs the tests on a real Mac. Apart from CI on purpose: a Mac runner is
+# not always free, and a run that waits and is cancelled here does not
+# mark the commit as failing. CI (ci.yml) cross-builds for macOS anyway.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...

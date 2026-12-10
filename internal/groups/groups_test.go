@@ -236,6 +236,44 @@ func TestUnmarked(t *testing.T) {
 	}
 }
 
+func TestGuessOff(t *testing.T) {
+	cfg, err := Parse([]byte("guess: false\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Guessing() {
+		t.Fatal("guess: false should turn the guess off")
+	}
+	s := New(cfg, "acme-main").With(Item{Name: "ledger-web-staging"}, Item{Name: "ledger-web"})
+	if p := s.Place("ledger-web", nil); p.Env.Name != "" || p.Guessed() {
+		t.Errorf("with the guess off, a plain name has no environment: %+v", p)
+	}
+	if _, _, ok := s.GuessFor("ledger"); ok {
+		t.Error("GuessFor should give nothing with the guess off")
+	}
+	// Everything else still works: names, tags, and unmarked.
+	if p := s.Place("ledger-web-staging", nil); p.Env.Name != "staging" {
+		t.Errorf("a staging name is still staging: %+v", p)
+	}
+	if p := s.Place("ledger-web", map[string]string{"Environment": "production"}); !p.Env.Prod() {
+		t.Errorf("a tag still says production: %+v", p)
+	}
+	cfg, _ = Parse([]byte("guess: false\nunmarked: dev\n"))
+	if p := New(cfg, "x").With(Item{Name: "ledger-web-staging"}).Place("ledger-web", nil); p.Env.Name != "dev" {
+		t.Errorf("unmarked still applies with the guess off: %+v", p)
+	}
+	// Left out, or true, it is on.
+	for _, text := range []string{"", "guess: true\n"} {
+		cfg, _ := Parse([]byte(text))
+		if !cfg.Guessing() {
+			t.Errorf("%q should leave the guess on", text)
+		}
+	}
+	if _, err := Parse([]byte("guess: maybe\n")); err == nil || !strings.Contains(err.Error(), `"maybe" should be true or false`) {
+		t.Errorf("guess takes true or false: %v", err)
+	}
+}
+
 func TestClusterBareMentions(t *testing.T) {
 	s := New(Config{}, "acme-main")
 	// The cluster's name counts after the service's own.

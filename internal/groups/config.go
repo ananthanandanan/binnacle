@@ -32,10 +32,18 @@ type Config struct {
 	// Unmarked is the environment of a thing whose config, tags, name, and
 	// profile say none, like "production" when only staging names say so.
 	Unmarked string `yaml:"unmarked"`
+	// Guess, when false, turns off the guess that a plain name is
+	// production when the same product is also in staging or dev. Left
+	// out, it is on.
+	Guess *bool `yaml:"guess"`
 
 	// Path is where the config was read from; "" when there is none.
 	Path string `yaml:"-"`
 }
+
+// Guessing reports whether the guess is on: it is unless the file says
+// guess: false.
+func (c Config) Guessing() bool { return c.Guess == nil || *c.Guess }
 
 // EnvRule is one environment.
 type EnvRule struct {
@@ -233,6 +241,9 @@ func (c Config) partFor(v string) string {
 // unknownField matches yaml's "field X not found in type T".
 var unknownField = regexp.MustCompile(`field (\S+) not found in type \S+`)
 
+// notBool is yaml's message for a word where true or false belongs.
+var notBool = regexp.MustCompile("cannot unmarshal !!\\w+ `([^`]*)` into bool")
+
 // plainYAML says a yaml error in plain words: "line 2: unknown key "nme"".
 func plainYAML(err error) error {
 	var te *yaml.TypeError
@@ -241,7 +252,8 @@ func plainYAML(err error) error {
 	}
 	lines := make([]string, len(te.Errors))
 	for i, e := range te.Errors {
-		lines[i] = unknownField.ReplaceAllString(e, `unknown key "$1" (see docs/config.md for the keys)`)
+		e = unknownField.ReplaceAllString(e, `unknown key "$1" (see docs/config.md for the keys)`)
+		lines[i] = notBool.ReplaceAllString(e, `"$1" should be true or false`)
 	}
 	return errors.New(strings.Join(lines, "\n"))
 }

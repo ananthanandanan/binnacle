@@ -188,7 +188,7 @@ Next, in this order:
    stack export their stack imports, or a secret made by a stack that imports the database's
    export. Each link says how it was found; a service with a database address in a secret that
    nothing links shows `db?` with the reason.
-4. `guess: false` in the config file, for teams whose plain names are not production.
+4. `guess: false` in the config file, for teams whose plain names are not production. (Built.)
 
 Later: CPU and memory on the Service screen (CloudWatch bills it, so it asks first), the map view,
 Amplify, export, and `o` to open the AWS console page for what is on screen (useful only as a

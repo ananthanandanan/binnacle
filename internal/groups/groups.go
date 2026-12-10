@@ -20,6 +20,8 @@
 //  7. a guess: production, when another thing of the same product is in
 //     staging or dev. Many teams add -staging to staging names and leave
 //     production's plain, and guessing production is the safe mistake.
+//     "guess: false" in the config file turns it off, for teams whose plain
+//     names are not production.
 //
 // It only reads names and tags. Nothing in it is about one company's setup.
 package groups
@@ -187,7 +189,7 @@ func (s Sorter) PlaceItem(it Item) Place {
 // production, when another thing of the product is in staging or dev.
 func (s Sorter) GuessFor(product string) (Env, string, bool) {
 	t, ok := s.twins[product]
-	if !ok || product == "" {
+	if !ok || product == "" || !s.cfg.Guessing() {
 		return Env{}, "", false
 	}
 	e := Env{Name: "production", Kind: KindProd}

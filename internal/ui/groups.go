@@ -41,7 +41,7 @@ func (a App) sorter() groups.Sorter {
 		items = append(items, groups.Item{Name: d.ID, Tags: d.Tags})
 	}
 	var key strings.Builder
-	key.WriteString(a.profile.Name + "\x00" + fmt.Sprintf("%+v", a.cfg))
+	key.WriteString(a.profile.Name + "\x00" + fmt.Sprintf("%+v guess=%v", a.cfg, a.cfg.Guessing()))
 	for _, it := range items {
 		key.WriteString("\x00" + it.Name + "@" + it.In)
 		for _, k := range slices.Sorted(maps.Keys(it.Tags)) {
@@ -259,8 +259,13 @@ func (a App) groupsBody() string {
 		}
 	}
 	fix := "Wrong? Tag it in AWS (Environment, Application, Component) or add a rule to " + groups.FileName + ": see docs/config.md."
-	if len(services) > 0 && a.placeOf(services[min(v.cursor, len(services)-1)]).Guessed() {
-		fix = "A guess: the same product is in staging, and production names are often plain. To be sure, tag it Environment=production, or set unmarked: production in " + groups.FileName + "."
+	if len(services) > 0 {
+		switch p := a.placeOf(services[min(v.cursor, len(services)-1)]); {
+		case p.Guessed():
+			fix = "A guess: the same product is in staging, and production names are often plain. To be sure, tag it Environment=production, or set unmarked: production in " + groups.FileName + ". If plain names are not production for you, set guess: false."
+		case p.Env.Name == "" && !a.cfg.Guessing():
+			fix = "No environment: its name, tags, and profile say none, and guess: false in " + groups.FileName + " turns off the guess. Tag it in AWS, or set unmarked: in " + groups.FileName + "."
+		}
 	}
 	below = append(below, strings.Split(hintStyle.Render(ansi.Wordwrap(fix, width, "")), "\n")...)
 	below = append(below, "", hintStyle.Render(ansi.Truncate("enter open service · esc back · ? help · q quit", width, "…")))

@@ -116,10 +116,18 @@ tags:                # more tag keys to read, before the usual ones
   part: [layer]
 
 unmarked: production # for names, tags, and profiles that say no environment
+guess: false         # don't guess that plain names are production (on when left out)
 ```
 
 `unmarked` takes an environment listed under `environments`, or a usual word like `production`,
 `staging`, or `dev`.
+
+`guess` is on when left out. When a product has a name with `staging` (or `dev`) in it, and
+another plain name like `ledger-web`, Binnacle guesses the plain one is production: many teams
+name it that way, and guessing production is the safe mistake. If your plain names are dev or
+sandbox copies, set `guess: false`. Those then show under NO ENVIRONMENT, unless a tag, a word in
+the name, the profile, or `unmarked` places them. `unmarked` comes before the guess, so with
+`unmarked` set the guess never runs anyway.
 
 An environment's `name` also counts as one of its words. An environment you add that is not
 `production: true` keeps its usual color when its name is a known word (`staging` stays amber),
