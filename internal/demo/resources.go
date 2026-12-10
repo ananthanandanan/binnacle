@@ -36,6 +36,7 @@ func stacksIn(env string) []inventory.Stack {
 		{Name: "helpdesk-" + env, Status: "UPDATE_COMPLETE", Created: ago(120 * 24 * time.Hour), Updated: ago(26 * time.Hour)},
 		{Name: "ledger-" + env, Status: "UPDATE_COMPLETE", Created: ago(90 * 24 * time.Hour), Updated: ago(3 * 24 * time.Hour)},
 		{Name: "ledger-" + env + "-database", Status: "CREATE_COMPLETE", Created: ago(90 * 24 * time.Hour), Nested: true},
+		{Name: "ledger-" + env + "-base", Status: "CREATE_COMPLETE", Created: ago(90 * 24 * time.Hour), Description: "Ledger's roles and database secret"},
 	}
 	switch env {
 	case "dev":

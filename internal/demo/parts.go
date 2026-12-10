@@ -89,6 +89,11 @@ func StackParts(ctx context.Context, profile, stack string) ([]inventory.StackPa
 			return servicesOf("ledger", env), nil
 		case "ledger-" + env + "-database":
 			return []inventory.StackPart{{Kind: inventory.PartDB, ID: "ledger-db-" + env}}, nil
+		case "ledger-" + env + "-base":
+			// Ledger's base: its secret, filled in with the address it
+			// imports from the database stack.
+			return []inventory.StackPart{{Kind: inventory.PartSecret,
+				ID: "arn:aws:secretsmanager:eu-west-1:" + accounts[profile] + ":secret:ledger/" + env + "-" + suffixFor(env)}}, nil
 		}
 	}
 	return nil, nil
@@ -110,12 +115,12 @@ func Exports(_ context.Context, profile string) ([]inventory.Export, error) {
 	return out, nil
 }
 
-// Imports answers like inventory.Imports would: Ledger's stack imports its
-// database's address.
+// Imports answers like inventory.Imports would: Ledger's base stack
+// imports its database's address, to fill in Ledger's secret.
 func Imports(_ context.Context, profile, export string) ([]string, error) {
 	for _, env := range envsOf(profile) {
 		if export == "ledger-"+env+"-db-endpoint" {
-			return []string{"ledger-" + env}, nil
+			return []string{"ledger-" + env + "-base"}, nil
 		}
 	}
 	return nil, nil

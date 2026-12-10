@@ -47,10 +47,11 @@ func demoSettings(profile, account string, s inventory.Service) (list []settings
 	}
 	plain("LOG_LEVEL", logLevel)
 	plain("PORT", "8080")
-	// Most name their database in a plain setting. Helpdesk, and Ledger's
-	// website, read the address from a secret instead, so only their
-	// stacks link them to it: Helpdesk's stack made both, and Ledger's
-	// imports the address its database stack exports.
+	// Most name their database in a plain setting. Helpdesk, Ledger's
+	// website, and Reports read the address from a secret instead.
+	// Helpdesk's stack made both service and database. Ledger's secret is
+	// made by ledger-ENV-base, which imports the address its database
+	// stack exports. Nothing links Reports: it shows "db?".
 	if readsDBFromSecret(s.Name) {
 		secret("DATABASE_URL", account, ownSecret)
 	} else {
@@ -135,5 +136,5 @@ func link(s *inventory.Service, list []settings.Setting) {
 // readsDBFromSecret says whether a demo service reads its database's
 // address from its secret, not a plain setting.
 func readsDBFromSecret(service string) bool {
-	return productOf(service) == "helpdesk" || strings.HasPrefix(service, "ledger-web")
+	return productOf(service) == "helpdesk" || productOf(service) == "reports" || strings.HasPrefix(service, "ledger-web")
 }

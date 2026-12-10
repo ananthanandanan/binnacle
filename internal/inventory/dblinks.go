@@ -21,7 +21,11 @@ import (
 //   - its secret: a setting reads the secret RDS keeps for the database;
 //   - same stack: one CloudFormation stack made both;
 //   - stack export: the database's address, name, or secret is exported
-//     by one stack and imported by the stack that made the service.
+//     by one stack and imported by the stack that made the service;
+//   - secret's stack: the service reads a secret that a stack made, and
+//     that stack imports the database's export (a common layout: a shared
+//     stack makes the database, a product's stack sets up its access and
+//     secret, and another stack runs the service).
 
 // LinkKind is how a service was found to use a database.
 type LinkKind string
@@ -31,6 +35,7 @@ const (
 	LinkSecret   LinkKind = "its secret"
 	LinkStack    LinkKind = "same stack"
 	LinkExport   LinkKind = "stack export"
+	LinkVia      LinkKind = "secret's stack"
 )
 
 // Link is one service using one database, and how that is known.
@@ -38,11 +43,17 @@ type Link struct {
 	Service Service
 	Kind    LinkKind
 	Via     string // the stack, or the export's name; "" for settings and its secret
+	// Export is, for a secret's stack link, the export that stack
+	// imports; Secret is the secret's name.
+	Export, Secret string
 }
 
 // Text says how the link was found, for a screen: "same stack ledger-staging".
 func (l Link) Text() string {
-	if l.Via == "" {
+	switch {
+	case l.Kind == LinkVia:
+		return "secret " + l.Secret + ", made by stack " + l.Via + ", which imports " + l.Export
+	case l.Via == "":
 		return string(l.Kind)
 	}
 	return string(l.Kind) + " " + l.Via
@@ -90,7 +101,35 @@ func (w Wiring) Uses(d Database, s Service) (Link, bool) {
 			}
 		}
 	}
+	// The secret's stack: a stack made a secret the service reads, and
+	// imports the database's export.
+	for _, e := range w.Exports {
+		if !e.Names(d) {
+			continue
+		}
+		for _, stack := range w.Imports[e.Name] {
+			if name, ok := w.madeSecretOf(stack, s); ok {
+				return Link{Service: s, Kind: LinkVia, Via: stack, Export: e.Name, Secret: name}, true
+			}
+		}
+	}
 	return Link{}, false
+}
+
+// madeSecretOf gives the name of a secret the stack made that s reads.
+func (w Wiring) madeSecretOf(stack string, s Service) (string, bool) {
+	for _, p := range w.Made[stack] {
+		if p.Kind != PartSecret {
+			continue
+		}
+		made := SecretName{Store: "Secrets Manager", Name: secretNameOf(p.ID), ARN: p.ID}
+		for _, r := range s.Secrets {
+			if SecretRef(r, made) {
+				return made.Name, true
+			}
+		}
+	}
+	return "", false
 }
 
 // Users are the services that use d, with how.

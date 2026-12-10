@@ -65,3 +65,59 @@ func TestStackName(t *testing.T) {
 		}
 	}
 }
+
+func TestWiringViaSecretStack(t *testing.T) {
+	// A layered setup: a shared stack makes the database and exports its
+	// address; the product's base stack makes a secret and imports the
+	// address; another stack runs the service, which reads that secret.
+	const svcARN = "arn:aws:ecs:eu-west-1:123456789012:service/acme/ledger-api"
+	const secretARN = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:ledger/db-AbCdEf"
+	db := Database{ID: "shared-db", Hosts: []string{"shared-db.cx1.eu-west-1.rds.amazonaws.com"}}
+	svc := Service{Name: "ledger-api", ARN: svcARN, Secrets: []settings.Ref{
+		{Store: "Secrets Manager", Name: "ledger/db", Key: "host", ID: "arn:aws:secretsmanager:eu-west-1:123456789012:secret:ledger/db"}}}
+	w := Wiring{
+		Made: map[string][]StackPart{
+			"ledger-base":    {{Kind: PartSecret, ID: secretARN}},
+			"ledger-service": {{Kind: PartService, ID: svcARN}},
+		},
+		Exports: []Export{{Name: "shared-db-host", Value: db.Hosts[0], Stack: "shared"}},
+		Imports: map[string][]string{"shared-db-host": {"ledger-base"}},
+	}
+	l, ok := w.Uses(db, svc)
+	if want := "secret ledger/db, made by stack ledger-base, which imports shared-db-host"; !ok || l.Text() != want {
+		t.Errorf("got %q (%v), want %q", l.Text(), ok, want)
+	}
+	// The stack made a different secret: no link.
+	w.Made["ledger-base"] = []StackPart{{Kind: PartSecret, ID: "arn:aws:secretsmanager:eu-west-1:123456789012:secret:other-XyZ123"}}
+	if _, ok := w.Uses(db, svc); ok {
+		t.Error("a secret the service does not read links nothing")
+	}
+	// The stack made the secret but imports nothing about the database.
+	w.Made["ledger-base"] = []StackPart{{Kind: PartSecret, ID: secretARN}}
+	w.Imports = map[string][]string{"shared-db-host": {"someone-else"}}
+	if _, ok := w.Uses(db, svc); ok {
+		t.Error("a stack that does not import the database links nothing")
+	}
+}
+
+func TestDBAddressSetting(t *testing.T) {
+	for _, c := range []struct {
+		name, key string
+		want      bool
+	}{
+		{"DATABASE_URL", "", true},
+		{"DB_HOST", "", true},
+		{"PGHOST", "", true},
+		{"POSTGRES_CONNECTION", "", true},
+		{"DB_CONFIG", "host", true},
+		{"DB_PASSWORD", "password", false},
+		{"DB_PASSWORD", "", false},
+		{"REDIS_URL", "", false},
+		{"API_HOST", "", false},
+		{"SETTINGS", "host", false},
+	} {
+		if got := DBAddressSetting(c.name, c.key); got != c.want {
+			t.Errorf("DBAddressSetting(%q, %q) = %v, want %v", c.name, c.key, got, c.want)
+		}
+	}
+}

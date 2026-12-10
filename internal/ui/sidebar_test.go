@@ -66,9 +66,10 @@ func TestProductStrip(t *testing.T) {
 
 func TestNoStripAlone(t *testing.T) {
 	// reports is its product's only service; the line shows its
-	// databases too, so ] can move there.
+	// database too, and db? (it reads a database address from a secret
+	// nothing links), so ] can move there.
 	a := openNamed(t, demoHomeOf(t, "acme-main"), "reports")
-	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "reports · PRODUCTION db · NO ENVIRONMENT ›[reports] db  [ ] move") {
+	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "reports · NO ENVIRONMENT ›[reports] db db?  [ ] move") {
 		t.Errorf("the line should show the databases:\n%s", view)
 	}
 	a, _ = press(t, a, runes("]"))
@@ -322,8 +323,8 @@ func TestDatabaseLinkedByStacks(t *testing.T) {
 		t.Errorf("Used by should say the same stack:\n%s", a.View().Content)
 	}
 
-	// Ledger's website: its stack imports what the database's stack
-	// exports.
+	// Ledger's website reads a secret that ledger-staging-base made, and
+	// that stack imports the address the database's stack exports.
 	a = openNamed(t, demoHomeOf(t, "acme-main"), "ledger-web-staging")
 	_, gs, _ := a.productParts()
 	found := false
@@ -335,7 +336,44 @@ func TestDatabaseLinkedByStacks(t *testing.T) {
 	}
 	d, _ := a.findDB("ledger-db-staging")
 	links := a.wiring().Users(d, a.home.snap.Services)
-	if len(links) != 1 || links[0].Text() != "stack export ledger-staging-db-endpoint" {
+	if len(links) != 1 || links[0].Text() != "secret ledger/staging, made by stack ledger-staging-base, which imports ledger-staging-db-endpoint" {
 		t.Errorf("ledger-db-staging's users = %+v", links)
+	}
+}
+
+func TestDatabaseGap(t *testing.T) {
+	// reports reads its database's address from a secret that nothing
+	// links to a database: db? says so, and why.
+	a := openNamed(t, demoHomeOf(t, "acme-main"), "reports")
+	m, _ := a.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	a = m.(App)
+	for range 4 {
+		if it, ok := a.previewing(); ok && it.gap {
+			break
+		}
+		a, _ = press(t, a, runes("]"))
+	}
+	view := ansi.Strip(a.View().Content)
+	for _, want := range []string{"Database not found", "reports · DATABASE_URL from reports/prod", "does not read secret values", "[ ] move · esc back"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("db? should show %q:\n%s", want, view)
+		}
+	}
+	fitsIn(t, "db? preview", a.View().Content, 120)
+	if a, _ = press(t, a, enter); a.screen != screenService || !strings.Contains(a.svc.note, "No database is linked") {
+		t.Errorf("enter on db? should explain, not open a list: %v %q", a.screen, a.svc.note)
+	}
+	// The grid says it too.
+	g := demoHomeOf(t, "acme-main")
+	if c := g.gridOf().cells["reports"]; c == nil {
+		t.Fatal("reports should be on the grid")
+	} else {
+		gap := false
+		for _, cell := range c {
+			gap = gap || cell.gap
+		}
+		if !gap {
+			t.Error("reports' grid cell should say db?")
+		}
 	}
 }

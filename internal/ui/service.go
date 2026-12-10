@@ -330,7 +330,7 @@ func (a App) serviceBody() string {
 	}
 	if previewing {
 		keys = scroll + "[ ] move · enter open its list · esc back to " + v.target.Name + " · q quit"
-		if preview.order == rowPart {
+		if preview.order == rowPart || preview.gap {
 			keys = scroll + "[ ] move · esc back to " + v.target.Name + " · q quit"
 		}
 	}

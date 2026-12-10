@@ -184,8 +184,10 @@ Next, in this order:
 2. (Built.) Login, files, and website as parts of a product (Cognito, S3, Amplify), in the Service
    column and the Home grid, for each environment.
 3. (Built.) Link a database to the services that read its address from a secret, without reading
-   it: the database's own RDS secret named in their settings, the same CloudFormation stack, or a
-   stack export their stack imports. Each link says how it was found.
+   it: the database's own RDS secret named in their settings, the same CloudFormation stack, a
+   stack export their stack imports, or a secret made by a stack that imports the database's
+   export. Each link says how it was found; a service with a database address in a secret that
+   nothing links shows `db?` with the reason.
 4. `guess: false` in the config file, for teams whose plain names are not production.
 
 Later: CPU and memory on the Service screen (CloudWatch bills it, so it asks first), the map view,

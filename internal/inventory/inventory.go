@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/ananthanandanan/binnacle/internal/settings"
@@ -77,6 +78,11 @@ type Service struct {
 	// databases lists. Both are empty when its settings could not be read.
 	Secrets []settings.Ref
 	DBHosts []string
+	// DBSecrets are its secret settings whose name says they hold a
+	// database's address (like DATABASE_URL, or DB_HOST, or key "host" of
+	// a database secret). Only the name and where it comes from: never a
+	// value.
+	DBSecrets []DBSecret
 
 	// Tags are the service's AWS tags, used to sort it into a product and
 	// environment; nil when it has none or they could not be read.
@@ -174,13 +180,51 @@ func Since(now, t time.Time) string {
 	return fmt.Sprintf("%dd", int(d.Hours()/24))
 }
 
+// DBSecret is a secret setting that holds a database's address.
+type DBSecret struct {
+	Setting string // the setting's name, like DATABASE_URL
+	From    settings.Ref
+}
+
+// DBAddressSetting says whether a setting, by its name and the JSON key it
+// takes from its secret, holds a database's address: DATABASE_URL, DB_HOST,
+// PGHOST, or a database setting reading key "host". It goes by common
+// names only, so it is a hint, never a link.
+func DBAddressSetting(name, key string) bool {
+	n := strings.ToUpper(name)
+	k := strings.ToLower(key)
+	db := false
+	for _, w := range []string{"DATABASE", "DB", "POSTGRES", "MYSQL", "MARIADB", "RDS", "AURORA"} {
+		db = db || strings.Contains(n, w)
+	}
+	if n == "PGHOST" || n == "PGURL" {
+		return true
+	}
+	if !db {
+		return false
+	}
+	for _, w := range []string{"HOST", "URL", "URI", "ENDPOINT", "DSN", "ADDRESS", "CONNECTION"} {
+		if strings.Contains(n, w) {
+			return true
+		}
+	}
+	switch k {
+	case "host", "hostname", "endpoint", "url", "uri", "dsn", "address":
+		return true
+	}
+	return false
+}
+
 // Link sets s.Secrets and s.DBHosts from settings, and from the plain values
 // they came from. Only addresses are kept from a value, never the value.
 func (s *Service) Link(list []settings.Setting, values []string) {
-	s.Secrets, s.DBHosts = nil, nil
+	s.Secrets, s.DBHosts, s.DBSecrets = nil, nil, nil
 	for _, st := range list {
 		if st.Kind == settings.Secret {
 			s.Secrets = append(s.Secrets, st.From)
+			if DBAddressSetting(st.Name, st.From.Key) {
+				s.DBSecrets = append(s.DBSecrets, DBSecret{Setting: st.Name, From: st.From})
+			}
 		}
 	}
 	for _, v := range values {

@@ -38,6 +38,7 @@ type gridCell struct {
 	labels   []string
 	dbs      []inventory.Database
 	parts    []inventory.Part // logins, files, and websites
+	gap      bool             // a service reads a database address from a secret that nothing links
 }
 
 // gridData is the products, the environments, and each cell.
@@ -112,6 +113,27 @@ func (a App) gridOf() gridData {
 					}
 				}
 				cell(p.Product, e).dbs = append(cell(p.Product, e).dbs, d)
+			}
+		}
+	}
+	// A cell with no database, where a service reads a database's address
+	// from a secret nothing links, says "db?".
+	for _, product := range g.products {
+		for _, c := range g.cells[product] {
+			if len(c.dbs) > 0 {
+				continue
+			}
+			for _, s := range c.services {
+				if len(s.DBSecrets) == 0 || len(s.DBHosts) > 0 {
+					continue
+				}
+				linked := false
+				for _, d := range a.side.dbs {
+					if _, ok := w.Uses(d, s); ok {
+						linked = true
+					}
+				}
+				c.gap = c.gap || !linked
 			}
 		}
 	}
@@ -398,6 +420,9 @@ func (a App) cellText(c *gridCell, now time.Time, brief bool) (parts, version st
 			mark = a.colored("◐", colorWarn)
 		}
 		out = append(out, mark+" db")
+	}
+	if c.gap {
+		out = append(out, hintStyle.Render("db?"))
 	}
 	// Logins, files, and websites have no state to show: their kind, and
 	// how many when more than one; or, brief, only how many there are.

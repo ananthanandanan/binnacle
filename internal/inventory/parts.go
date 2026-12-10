@@ -35,6 +35,7 @@ const (
 	// (its ARN) and an RDS instance or cluster (its name).
 	PartService PartKind = "service"
 	PartDB      PartKind = "db"
+	PartSecret  PartKind = "secret" // a Secrets Manager secret (its ARN)
 )
 
 // Service is the AWS service behind a part kind.
@@ -296,6 +297,8 @@ func StackPartOf(typ, id string) (StackPart, bool) {
 		return StackPart{Kind: PartService, ID: id}, true
 	case "AWS::RDS::DBInstance", "AWS::RDS::DBCluster":
 		return StackPart{Kind: PartDB, ID: id}, true
+	case "AWS::SecretsManager::Secret":
+		return StackPart{Kind: PartSecret, ID: id}, true
 	case "AWS::Cognito::UserPool":
 		return StackPart{Kind: PartLogin, ID: id}, true
 	case "AWS::S3::Bucket":

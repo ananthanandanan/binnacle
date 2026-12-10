@@ -267,6 +267,7 @@ type sideItem struct {
 	env     groups.Env
 	users   []inventory.Service // for secrets: the services that read them
 	part    inventory.Part      // for a login, files, or website
+	gap     bool                // a db? row: users read a database address from a secret nothing links
 	via     string              // for one: the stack that made it, if that is how it was found
 }
 
@@ -400,6 +401,29 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 			addDB(d.ID, e)
 		}
 	}
+	// A service that reads a database's address from a secret, with no
+	// database linked: a "db?" row says so, instead of showing nothing.
+	gapUsers := map[groups.Env][]inventory.Service{}
+	for _, s := range services {
+		p := srt.PlaceItem(itemOf(s))
+		if p.Product != product || len(s.DBSecrets) == 0 || len(s.DBHosts) > 0 {
+			continue
+		}
+		linked := false
+		for _, d := range a.allDBs() {
+			if _, ok := w.Uses(d, s); ok {
+				linked = true
+				break
+			}
+		}
+		if !linked {
+			gapUsers[p.Env] = append(gapUsers[p.Env], s)
+		}
+	}
+	for e, users := range gapUsers {
+		add(e, sideItem{label: "db?", kind: "secret", order: rowDB, gap: true, users: users})
+	}
+
 	// Stacks: the open service's own, then any other naming the product.
 	targetEnv := srt.PlaceItem(itemOf(target)).Env
 	stackEnv := map[string]groups.Env{}
@@ -557,6 +581,10 @@ func (a App) openSide() (App, tea.Cmd) {
 		a.svc.note = "Logins, files, and websites have no list of their own yet: the right side shows what was read."
 		return a, nil
 	}
+	if it.gap {
+		a.svc.note = "No database is linked yet: the right side says why."
+		return a, nil
+	}
 	kind := map[int]resKind{rowDB: resDatabases, rowStack: resStacks, rowSecrets: resSecrets}[it.order]
 	product, _, _ := a.productParts()
 	a, cmd := a.openResources(kind)
@@ -589,6 +617,10 @@ func (a App) previewLines(it sideItem, width int) []string {
 	}
 	switch it.order {
 	case rowDB:
+		if it.gap {
+			out = append(out, a.gapLines(it, env, width)...)
+			break
+		}
 		d, found := a.findDB(it.name)
 		kind := "instance"
 		if d.Cluster {
@@ -657,6 +689,27 @@ func (a App) previewLines(it sideItem, width int) []string {
 		out = append(out, boldStyle.Render("Secrets read by "+product)+"  "+env, hintStyle.Render("Names and keys only, from the services' settings. No value is read."))
 		out = append(out, a.secretRefLines(it, width)...)
 	}
+	return out
+}
+
+// gapLines explain a db? row: which services read a database address
+// from which secret, and why no database could be linked.
+func (a App) gapLines(it sideItem, env string, width int) []string {
+	out := []string{boldStyle.Render("Database not found") + "  " + env,
+		"These read a database's address from a secret:", ""}
+	for _, s := range it.users {
+		for _, ds := range s.DBSecrets {
+			from := ds.From.ShortName()
+			if ds.From.Key != "" {
+				from += ", key " + ds.From.Key
+			}
+			out = append(out, ansi.Truncate("  "+s.Name+hintStyle.Render(" · "+ds.Setting+" from "+from), width, "…"))
+		}
+	}
+	out = append(out, "")
+	out = append(out, wrap("Binnacle does not read secret values on its own, and nothing else links these services to a database: not a plain setting, the database's RDS secret, a stack that made both, or a stack export (imported by the service's stack, or by the stack that made the secret).", width, "", hintStyle)...)
+	out = append(out, "")
+	out = append(out, wrap("Any of those would link it. A database made by hand, or a secret filled in by hand, leaves no trail to follow.", width, "", hintStyle)...)
 	return out
 }
 
@@ -875,7 +928,7 @@ func (a App) sideColumn() []string {
 	}
 	if len(rows) > 1 {
 		hint := "[ ] move"
-		if it, ok := a.previewing(); ok && it.order != rowPart {
+		if it, ok := a.previewing(); ok && it.order != rowPart && !it.gap {
 			hint += " · enter list"
 		}
 		out = append(out, "", hintStyle.Render(hint))
@@ -915,6 +968,9 @@ func (a App) sideStrip(width int) string {
 			}
 			at++
 		}
+		if len(names) == 0 {
+			continue // only stacks or secrets here: the column shows them
+		}
 		head := hintStyle.Render(envName(g.env))
 		if g.env.Name != "" {
 			head = a.colored(envName(g.env), envColors[g.env.Kind])
@@ -925,7 +981,7 @@ func (a App) sideStrip(width int) string {
 	hint := ""
 	if len(rows) > 1 {
 		hint = "  [ ] move"
-		if it, ok := a.previewing(); ok && it.order != rowPart {
+		if it, ok := a.previewing(); ok && it.order != rowPart && !it.gap {
 			hint = "  enter list"
 		}
 		hint = hintStyle.Render(hint)

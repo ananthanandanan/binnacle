@@ -55,8 +55,12 @@ long AWS CLI commands or walls of JSON.
 - List CloudFormation stacks (`:stacks`, worst first, with why one failed), RDS databases
   (`:databases`: engine, Multi-AZ, encryption, open to the internet, and which services use each,
   and how that is known: the address in plain settings, the database's own RDS secret in a
-  service's settings, one CloudFormation stack that made both, or a stack export the service's
-  stack imports; `cloudformation:ListExports` and `ListImports`, free, and no secret value read),
+  service's settings, one CloudFormation stack that made both, a stack export the service's stack
+  imports, or a secret the service reads that was made by a stack importing the database's
+  export (a shared stack, a product's base stack, and a service stack, say);
+  `cloudformation:ListExports` and `ListImports`, free, and no secret value read). When a service
+  reads a database address from a secret and none of these links it, the product column and the
+  Home grid show `db?`, and its details say why,
   and secret names (`:secrets`: Secrets Manager and Parameter Store, names only, and which
   services use each). The Service screen shows the stack that made the service and the database
   its settings point at. Listing secrets calls `secretsmanager:ListSecrets`, which AWS bills at about
