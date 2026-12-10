@@ -12,10 +12,11 @@ permissions:
 
 jobs:
   build:
-    # Linux only: macOS runners on a private repo often wait in the queue
-    # until GitHub cancels them. Binnacle is pure Go, so the macOS builds are
-    # checked by cross-building below.
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    # A job that waits longer than this for a runner, or hangs, is stopped.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -36,8 +37,10 @@ jobs:
       - name: Test
         run: go test ./...
 
+      # The macOS runner is Apple silicon; this checks the Intel Mac build
+      # too, and both Mac builds when only Linux runs.
       - name: Build for macOS (arm64 and amd64)
+        if: runner.os == 'Linux'
         run: |
-          GOOS=darwin GOARCH=arm64 go vet ./...
           GOOS=darwin GOARCH=arm64 go build -o /dev/null .
           GOOS=darwin GOARCH=amd64 go build -o /dev/null .
