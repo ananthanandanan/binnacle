@@ -203,13 +203,23 @@ func TestResourcesAnswerAndLink(t *testing.T) {
 			t.Fatalf("%s: %v %v %v", p, err1, err2, err3)
 		}
 		snap, _ := List(ctx, p)
+		// What the stacks say links services to databases too.
+		w := inventory.Wiring{Made: map[string][]inventory.StackPart{}, Imports: map[string][]string{}}
+		for _, st := range stacks {
+			w.Made[st.Name], _ = StackParts(ctx, p, st.Name)
+		}
+		w.Exports, _ = Exports(ctx, p)
+		for _, e := range w.Exports {
+			w.Imports[e.Name], _ = Imports(ctx, p, e.Name)
+		}
 		for _, s := range snap.Services {
 			if s.Name == "ledger-reports" {
 				continue
 			}
 			used := false
 			for _, d := range dbs.Databases {
-				used = used || d.Uses(s)
+				_, ok := w.Uses(d, s)
+				used = used || ok
 			}
 			if !used {
 				t.Errorf("%s/%s should use a database", p, s.Name)

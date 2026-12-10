@@ -35,6 +35,9 @@ type Database struct {
 	// Tags are its AWS tags, used to sort it into a product and
 	// environment.
 	Tags map[string]string
+	// SecretARN is the secret RDS keeps for it (its master user secret),
+	// or "" when RDS keeps none. A service reading it uses the database.
+	SecretARN string
 }
 
 // DatabaseList is a profile's databases, and the parts that could not be
@@ -74,6 +77,9 @@ func Databases(ctx context.Context, profile string) (DatabaseList, error) {
 				MultiAZ: aws.ToBool(c.MultiAZ), Encrypted: aws.ToBool(c.StorageEncrypted),
 				Public: aws.ToBool(c.PubliclyAccessible), Port: int(aws.ToInt32(c.Port)),
 				Tags: rdsTags(c.TagList),
+			}
+			if sec := c.MasterUserSecret; sec != nil {
+				d.SecretARN = aws.ToString(sec.SecretArn)
 			}
 			if !strings.HasPrefix(d.Engine, "aurora") {
 				d.StorageGB = int(aws.ToInt32(c.AllocatedStorage))
@@ -124,6 +130,9 @@ func Databases(ctx context.Context, profile string) (DatabaseList, error) {
 				Status: aws.ToString(in.DBInstanceStatus), MultiAZ: aws.ToBool(in.MultiAZ),
 				Encrypted: aws.ToBool(in.StorageEncrypted), Public: aws.ToBool(in.PubliclyAccessible),
 				StorageGB: int(aws.ToInt32(in.AllocatedStorage)), Tags: rdsTags(in.TagList),
+			}
+			if sec := in.MasterUserSecret; sec != nil {
+				d.SecretARN = aws.ToString(sec.SecretArn)
 			}
 			if e := in.Endpoint; e != nil {
 				if h := aws.ToString(e.Address); h != "" {

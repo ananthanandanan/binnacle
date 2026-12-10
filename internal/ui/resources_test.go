@@ -44,7 +44,7 @@ func TestDatabasesList(t *testing.T) {
 	a := openList(t, "acme-dev", "databases")
 	a, _ = press(t, a, runes("G"))
 	view := ansi.Strip(a.View().Content)
-	if !strings.Contains(view, "› storefront-db-dev  available  open to the internet") || !strings.Contains(view, "Used by storefront-api, storefront-web") {
+	if !strings.Contains(view, "› storefront-db-dev  available  open to the internet") || !strings.Contains(view, "Used by storefront-api (settings), storefront-web (settings)") {
 		t.Errorf("databases list should show the public one and who uses it:\n%s", view)
 	}
 	checkFits(t, "databases", a.View().Content)
@@ -58,7 +58,7 @@ func TestDatabasesList(t *testing.T) {
 	// prod has an old database nobody uses.
 	a = openList(t, "acme-prod", "databases")
 	a, _ = press(t, a, runes("G"))
-	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "reports-db-old") || !strings.Contains(view, "No service's plain settings name its address") {
+	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "reports-db-old") || !strings.Contains(view, "No service found using it") {
 		t.Errorf("an unused database should say so:\n%s", view)
 	}
 }

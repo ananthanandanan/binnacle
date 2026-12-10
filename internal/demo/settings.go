@@ -1,6 +1,8 @@
 package demo
 
 import (
+	"strings"
+
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/settings"
 )
@@ -45,7 +47,15 @@ func demoSettings(profile, account string, s inventory.Service) (list []settings
 	}
 	plain("LOG_LEVEL", logLevel)
 	plain("PORT", "8080")
-	plain("DATABASE_URL", "postgres://app:"+env+"-made-up-pass@"+dbHost(product, env)+":5432/"+product)
+	// Most name their database in a plain setting. Helpdesk, and Ledger's
+	// website, read the address from a secret instead, so only their
+	// stacks link them to it: Helpdesk's stack made both, and Ledger's
+	// imports the address its database stack exports.
+	if readsDBFromSecret(s.Name) {
+		secret("DATABASE_URL", account, ownSecret)
+	} else {
+		plain("DATABASE_URL", "postgres://app:"+env+"-made-up-pass@"+dbHost(product, env)+":5432/"+product)
+	}
 	plain("SENTRY_DSN", "https://"+env+"key@sentry.example.com/"+product)
 	secret("DB_PASSWORD", account, ownSecret)
 
@@ -120,4 +130,10 @@ func link(s *inventory.Service, list []settings.Setting) {
 		}
 	}
 	s.Link(list, values)
+}
+
+// readsDBFromSecret says whether a demo service reads its database's
+// address from its secret, not a plain setting.
+func readsDBFromSecret(service string) bool {
+	return productOf(service) == "helpdesk" || strings.HasPrefix(service, "ledger-web")
 }

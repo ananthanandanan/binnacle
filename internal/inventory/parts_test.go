@@ -13,7 +13,9 @@ func TestStackPartOf(t *testing.T) {
 		{"AWS::Amplify::App", "arn:aws:amplify:eu-west-1:123456789012:apps/d1a2b3", StackPart{Kind: PartSite, ID: "d1a2b3"}, true},
 		{"AWS::Amplify::Branch", "arn:aws:amplify:eu-west-1:123456789012:apps/d1a2b3/branches/staging", StackPart{Kind: PartSite, ID: "d1a2b3", Branch: "staging"}, true},
 		{"AWS::Amplify::App", "d1a2b3", StackPart{Kind: PartSite, ID: "d1a2b3"}, true},
-		{"AWS::ECS::Service", "arn:aws:ecs:eu-west-1:123456789012:service/c/s", StackPart{}, false},
+		{"AWS::ECS::Service", "arn:aws:ecs:eu-west-1:123456789012:service/c/s", StackPart{Kind: PartService, ID: "arn:aws:ecs:eu-west-1:123456789012:service/c/s"}, true},
+		{"AWS::RDS::DBCluster", "ledger-db-dev", StackPart{Kind: PartDB, ID: "ledger-db-dev"}, true},
+		{"AWS::Lambda::Function", "ledger-cron", StackPart{}, false},
 		{"AWS::S3::Bucket", "", StackPart{}, false},
 	}
 	for _, c := range cases {

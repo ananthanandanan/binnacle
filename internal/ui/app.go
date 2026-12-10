@@ -341,6 +341,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case sideMsg:
 		if msg.key == a.side.key {
 			a.side.dbs, a.side.stacks, a.side.parts, a.side.loading = msg.dbs, msg.stacks, msg.parts, false
+			a.side.exports, a.side.imports = msg.exports, msg.imports
 		}
 		return a.madeCmd()
 

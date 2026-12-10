@@ -14,8 +14,9 @@ badges, and `:groups` explains it; the config keys are in `docs/config.md`. The 
 shows its product's parts by environment (a column from 100 columns wide, else a line; `[` `]`
 move through it and the right side follows, `enter` opens a row's list). Home opens on a product × environment grid when a profile holds more than one environment (`tab`
 for the list). Logins, files, and websites (Cognito, S3, Amplify) show in the column and the grid,
-found by name, tags, or the product's stacks. Next, in order: database links through
-CloudFormation exports, then `guess: false`. The console link (`o`) is moved to "later" (see design.md, Phases).
+found by name, tags, or the product's stacks. A database links to its services by plain settings,
+its own RDS secret, the same stack, or a stack export (`inventory.Wiring`). Next: `guess: false`,
+then the release and docs work. The console link (`o`) is moved to "later" (see design.md, Phases).
 
 ## Rules
 

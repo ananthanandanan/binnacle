@@ -49,25 +49,73 @@ func Parts(_ context.Context, profile string) (inventory.PartList, error) {
 	return inventory.PartList{Parts: out}, nil
 }
 
-// StackParts answers like inventory.StackParts would: Storefront's stack
-// made its login and bucket, Helpdesk's its login and bucket. The website
-// was made in the Amplify console, so no stack holds it.
-func StackParts(_ context.Context, profile, stack string) ([]inventory.StackPart, error) {
+// StackParts answers like inventory.StackParts would. Each product's stack
+// made its services; Storefront's also its login, bucket, and database;
+// Helpdesk's its login, bucket, and database. Ledger's database has a stack
+// of its own. The website was made in the Amplify console, so no stack
+// holds it, and ledger-reports was made by hand.
+func StackParts(ctx context.Context, profile, stack string) ([]inventory.StackPart, error) {
 	if _, ok := accounts[profile]; !ok {
 		return nil, errors.New("demo: no stacks for profile " + profile)
+	}
+	snap, err := List(ctx, profile)
+	if err != nil {
+		return nil, err
+	}
+	servicesOf := func(product, env string) []inventory.StackPart {
+		var out []inventory.StackPart
+		for _, s := range snap.Services {
+			if productOf(s.Name) == product && envFor(profile, s.Name) == env && s.Name != "ledger-reports" {
+				out = append(out, inventory.StackPart{Kind: inventory.PartService, ID: s.ARN})
+			}
+		}
+		return out
 	}
 	for _, env := range envsOf(profile) {
 		switch stack {
 		case "storefront-" + env:
-			return []inventory.StackPart{
-				{Kind: inventory.PartLogin, ID: "eu-west-1_Sf" + suffixFor(env)},
-				{Kind: inventory.PartFiles, ID: "acme-storefront-images-" + env},
-			}, nil
+			return append(servicesOf("storefront", env),
+				inventory.StackPart{Kind: inventory.PartLogin, ID: "eu-west-1_Sf" + suffixFor(env)},
+				inventory.StackPart{Kind: inventory.PartFiles, ID: "acme-storefront-images-" + env},
+				inventory.StackPart{Kind: inventory.PartDB, ID: "storefront-db-" + env},
+			), nil
 		case "helpdesk-" + env:
-			return []inventory.StackPart{
-				{Kind: inventory.PartLogin, ID: "eu-west-1_Hd" + suffixFor(env)},
-				{Kind: inventory.PartFiles, ID: "helpdesk-attachments-" + env},
-			}, nil
+			return append(servicesOf("helpdesk", env),
+				inventory.StackPart{Kind: inventory.PartLogin, ID: "eu-west-1_Hd" + suffixFor(env)},
+				inventory.StackPart{Kind: inventory.PartFiles, ID: "helpdesk-attachments-" + env},
+				inventory.StackPart{Kind: inventory.PartDB, ID: "helpdesk-db-" + env},
+			), nil
+		case "ledger-" + env:
+			return servicesOf("ledger", env), nil
+		case "ledger-" + env + "-database":
+			return []inventory.StackPart{{Kind: inventory.PartDB, ID: "ledger-db-" + env}}, nil
+		}
+	}
+	return nil, nil
+}
+
+// Exports answers like inventory.Exports would: Ledger's database stack
+// exports the database's address, and the network stack its VPC.
+func Exports(_ context.Context, profile string) ([]inventory.Export, error) {
+	if _, ok := accounts[profile]; !ok {
+		return nil, errors.New("demo: no exports for profile " + profile)
+	}
+	var out []inventory.Export
+	for _, env := range envsOf(profile) {
+		out = append(out,
+			inventory.Export{Name: "ledger-" + env + "-db-endpoint", Value: dbHost("ledger", env), Stack: "ledger-" + env + "-database"},
+			inventory.Export{Name: "network-" + env + "-vpc-id", Value: "vpc-0" + suffixFor(env), Stack: "network-" + env},
+		)
+	}
+	return out, nil
+}
+
+// Imports answers like inventory.Imports would: Ledger's stack imports its
+// database's address.
+func Imports(_ context.Context, profile, export string) ([]string, error) {
+	for _, env := range envsOf(profile) {
+		if export == "ledger-"+env+"-db-endpoint" {
+			return []string{"ledger-" + env}, nil
 		}
 	}
 	return nil, nil

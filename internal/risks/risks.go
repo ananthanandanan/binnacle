@@ -54,6 +54,9 @@ type Input struct {
 	Databases []inventory.Database
 	Stacks    []inventory.Stack
 	Scans     map[string]Scan // by image, as in Service.Image
+	// Wiring links services to databases beyond their settings; the zero
+	// value links by settings and the database's own secret.
+	Wiring inventory.Wiring
 }
 
 // Scan is an image's scan result: how many findings of each severity.
@@ -70,7 +73,7 @@ func Find(in Input) []Risk {
 	prod := func(name string, tags map[string]string) bool { return in.Prod != nil && in.Prod(name, tags) }
 
 	for _, d := range in.Databases {
-		users := dbUsers(d, in.Services)
+		users := dbUsers(d, in.Services, in.Wiring)
 		dbProd := prod(d.ID, d.Tags)
 		if d.Public {
 			add(Risk{Level: High, Kind: "database", What: d.ID, Services: users,
@@ -95,7 +98,7 @@ func Find(in Input) []Risk {
 			r := Risk{Level: Low, Kind: "database", What: d.ID, Services: users, Text: "stopped",
 				Fix: "AWS starts a stopped database again after 7 days, and its storage is billed while stopped. If nothing needs it, take a final snapshot and delete it."}
 			if len(users) == 0 {
-				r.Detail = "No service here names it in its settings, so it may be unused."
+				r.Detail = "No service here uses it by its settings, its secret, or its stack, so it may be unused."
 			}
 			add(r)
 		}
@@ -181,13 +184,12 @@ func imageName(image string) string {
 	return image
 }
 
-// dbUsers is the names of the services that name d in their settings.
-func dbUsers(d inventory.Database, services []inventory.Service) []string {
+// dbUsers is the names of the services that use d: by their settings,
+// its secret, or their stacks.
+func dbUsers(d inventory.Database, services []inventory.Service, w inventory.Wiring) []string {
 	var out []string
-	for _, s := range services {
-		if d.Uses(s) {
-			out = append(out, s.Name)
-		}
+	for _, l := range w.Users(d, services) {
+		out = append(out, l.Service.Name)
 	}
 	return out
 }

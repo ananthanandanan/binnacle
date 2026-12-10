@@ -38,6 +38,11 @@ func Secret(_ context.Context, profile string, ref settings.Ref) (secrets.Info, 
 		return secrets.Info{}, &smithy.GenericAPIError{Code: "ResourceNotFoundException"}
 	}
 	keys := []string{`"DB_PASSWORD":"` + product + "-" + env + `-db-made-up"`}
+	if product == "helpdesk" || product == "ledger" {
+		// Helpdesk and Ledger's website read their database's address
+		// from here (see settings.go).
+		keys = append(keys, `"DATABASE_URL":"postgres://app:made-up@`+dbHost(product, env)+`/`+product+`"`)
+	}
 	shared := "shared-" + env + "-made-up"
 	switch product {
 	case "storefront":

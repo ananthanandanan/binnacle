@@ -91,6 +91,7 @@ func List(ctx context.Context, profile string) (inventory.Snapshot, error) {
 		if d.kind == inventory.KindECS {
 			s.Cluster = profile
 		}
+		s.ARN = serviceARN(profile, s)
 		s.Image = image(accounts[profile], s)
 		s.Tags = demoTags[profile+"/"+s.Name]
 		list, _ := demoSettings(profile, accounts[profile], s)
@@ -99,6 +100,14 @@ func List(ctx context.Context, profile string) (inventory.Snapshot, error) {
 	}
 	inventory.Sort(snap.Services)
 	return snap, nil
+}
+
+// serviceARN is a demo service's made-up ARN.
+func serviceARN(profile string, s inventory.Service) string {
+	if s.Kind == inventory.KindAppRunner {
+		return "arn:aws:apprunner:eu-west-1:" + accounts[profile] + ":service/" + s.Name + "/0a1b2c3d4e5f"
+	}
+	return "arn:aws:ecs:eu-west-1:" + accounts[profile] + ":service/" + profile + "/" + s.Name
 }
 
 // homeRegion is the region of the demo profile.

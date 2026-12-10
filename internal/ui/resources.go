@@ -36,6 +36,8 @@ type resourceFuncs struct {
 	secrets inventory.SecretNamesFunc
 	parts   inventory.PartsFunc
 	stackPt inventory.StackPartsFunc
+	exports inventory.ExportsFunc
+	imports inventory.ImportsFunc
 }
 
 // WithStacks sets how the app lists stacks and finds a service's stack.
@@ -48,6 +50,13 @@ func (a App) WithStacks(list inventory.StacksFunc, of inventory.StackOfFunc) App
 // the ones a stack made.
 func (a App) WithParts(list inventory.PartsFunc, of inventory.StackPartsFunc) App {
 	a.rf.parts, a.rf.stackPt = list, of
+	return a
+}
+
+// WithExports sets how the app lists CloudFormation exports and the
+// stacks importing one, to link services to databases.
+func (a App) WithExports(list inventory.ExportsFunc, imports inventory.ImportsFunc) App {
+	a.rf.exports, a.rf.imports = list, imports
 	return a
 }
 
@@ -274,10 +283,11 @@ func (a App) updateResources(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // usedBy is the services on Home that use database or secret i.
 func (a App) usedBy(i int) []inventory.Service {
 	var out []inventory.Service
+	w := a.wiring()
 	for _, s := range a.home.snap.Services {
 		switch a.res.kind {
 		case resDatabases:
-			if a.res.dbs[i].Uses(s) {
+			if _, ok := w.Uses(a.res.dbs[i], s); ok {
 				out = append(out, s)
 			}
 		case resSecrets:
@@ -540,10 +550,14 @@ func (a App) resourceDetail(i, width int) []string {
 		if len(d.Hosts) > 0 {
 			add(fmt.Sprintf("Address %s:%d", d.Hosts[0], d.Port))
 		}
-		if users := a.usedBy(i); len(users) > 0 {
-			add("Used by " + names(users) + hintStyle.Render(" (address in plain settings; one read from a secret does not show)"))
+		if links := a.wiring().Users(d, a.home.snap.Services); len(links) > 0 {
+			var parts []string
+			for _, l := range links {
+				parts = append(parts, l.Service.Name+hintStyle.Render(" ("+l.Text()+")"))
+			}
+			add("Used by " + strings.Join(parts, ", "))
 		} else {
-			out = append(out, hintStyle.Render(ansi.Truncate("No service's plain settings name its address. Services may read it from a secret, which is not looked in.", width, "…")))
+			out = append(out, hintStyle.Render(ansi.Truncate("No service found using it, by settings, its RDS secret, or CloudFormation. No secret value is read.", width, "…")))
 		}
 	case resSecrets:
 		s := v.secrets[i]

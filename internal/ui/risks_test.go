@@ -30,7 +30,7 @@ func TestRisksList(t *testing.T) {
 	}{
 		{"acme-dev", []string{"Risks · ", "HIGH   database  storefront-db-dev", "open to the internet", "2 critical, 11 high", "Image scan found 2 critical, 11 high, 30 medium.", "No scan for 1 image"}},
 		{"acme-staging", []string{"MED", "secret from another account", "Reads storefront/prod from account 345678901234.", "not encrypted at rest"}},
-		{"acme-prod", []string{"production", "reports-db-old", "No service here names it", "failed to create", "failed to create: [ReportsBucket]"}},
+		{"acme-prod", []string{"production", "reports-db-old", "No service here uses it", "failed to create", "failed to create: [ReportsBucket]"}},
 	} {
 		a := openRisksOn(t, c.profile)
 		var all string

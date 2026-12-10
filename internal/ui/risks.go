@@ -90,7 +90,7 @@ func (a App) openRisks(tab int) (App, tea.Cmd) {
 	a.screen = screenRisks
 	a.rk = risksView{gen: a.rk.gen + 1, tab: tab, loading: true}
 	gen, profile, pin, rf, scans := a.rk.gen, a.profile.Name, a.pin(), a.rf, a.readScans
-	in := risks.Input{Account: a.ident.id.Account, Services: a.home.snap.Services}
+	in := risks.Input{Account: a.ident.id.Account, Services: a.home.snap.Services, Wiring: a.wiring()}
 	srt := a.sorter()
 	return a, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)

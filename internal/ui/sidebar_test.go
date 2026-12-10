@@ -309,3 +309,33 @@ func TestProductParts(t *testing.T) {
 		t.Errorf("helpdesk-portal's branches by environment = %v", sites)
 	}
 }
+
+func TestDatabaseLinkedByStacks(t *testing.T) {
+	// Helpdesk reads its database's address from a secret; its stack made
+	// both, so the database still shows, used by the "same stack".
+	a := openNamed(t, demoHomeOf(t, "acme-main"), "helpdesk-api-staging")
+	a, _ = press(t, a, runes("]"))
+	if it, ok := a.previewing(); !ok || it.name != "helpdesk-db-staging" {
+		t.Fatalf("] should preview helpdesk-db-staging, got %+v", it)
+	}
+	if view := flat(a.View().Content); !strings.Contains(view, "helpdesk-api-staging · same stack helpdesk-staging") {
+		t.Errorf("Used by should say the same stack:\n%s", a.View().Content)
+	}
+
+	// Ledger's website: its stack imports what the database's stack
+	// exports.
+	a = openNamed(t, demoHomeOf(t, "acme-main"), "ledger-web-staging")
+	_, gs, _ := a.productParts()
+	found := false
+	for _, it := range gs[0].items {
+		found = found || it.name == "ledger-db-staging"
+	}
+	if !found {
+		t.Fatalf("ledger's staging column should hold ledger-db-staging: %+v", gs[0].items)
+	}
+	d, _ := a.findDB("ledger-db-staging")
+	links := a.wiring().Users(d, a.home.snap.Services)
+	if len(links) != 1 || links[0].Text() != "stack export ledger-staging-db-endpoint" {
+		t.Errorf("ledger-db-staging's users = %+v", links)
+	}
+}

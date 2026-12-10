@@ -39,6 +39,10 @@ type sideData struct {
 	dbs     []inventory.Database
 	stacks  []inventory.Stack
 	parts   []inventory.Part
+	// exports are the CloudFormation exports; imports, for each export
+	// that names a database, the stacks importing it.
+	exports []inventory.Export
+	imports map[string][]string
 	// made are the parts each stack made, for the stacks read so far;
 	// asked are the stacks asked about.
 	made  map[string][]inventory.StackPart
@@ -47,10 +51,12 @@ type sideData struct {
 
 // sideMsg is the answer to reading them.
 type sideMsg struct {
-	key    string
-	dbs    []inventory.Database
-	stacks []inventory.Stack
-	parts  []inventory.Part
+	key     string
+	dbs     []inventory.Database
+	stacks  []inventory.Stack
+	parts   []inventory.Part
+	exports []inventory.Export
+	imports map[string][]string
 }
 
 // madeMsg is the answer to which parts some stacks made.
@@ -64,7 +70,7 @@ type madeMsg struct {
 // lists empty: they only add rows.
 func (a App) sideCmd(fresh bool) (App, tea.Cmd) {
 	key := a.profile.Name + "@" + a.profile.Region
-	if (a.side.key == key && !fresh) || (a.rf.dbs == nil && a.rf.stacks == nil && a.rf.parts == nil) {
+	if (a.side.key == key && !fresh) || (a.rf.dbs == nil && a.rf.stacks == nil && a.rf.parts == nil && a.rf.exports == nil) {
 		return a, nil
 	}
 	a.side = sideData{key: key, loading: true}
@@ -96,7 +102,36 @@ func (a App) sideCmd(fresh bool) (App, tea.Cmd) {
 				}
 			})
 		}
+		if rf.exports != nil {
+			wg.Go(func() {
+				if l, err := rf.exports(ctx, profile); err == nil {
+					msg.exports = l
+				}
+			})
+		}
 		wg.Wait()
+		// Who imports each export that names a database: one free call
+		// each, for those only (most exports are networks and roles).
+		if rf.imports != nil {
+			var mu sync.Mutex
+			slots := make(chan struct{}, 4)
+			msg.imports = map[string][]string{}
+			for _, e := range msg.exports {
+				if !slices.ContainsFunc(msg.dbs, e.Names) {
+					continue
+				}
+				wg.Go(func() {
+					slots <- struct{}{}
+					defer func() { <-slots }()
+					if stacks, err := rf.imports(ctx, profile, e.Name); err == nil {
+						mu.Lock()
+						msg.imports[e.Name] = stacks
+						mu.Unlock()
+					}
+				})
+			}
+			wg.Wait()
+		}
 		return msg
 	}
 }
@@ -110,6 +145,15 @@ func (a App) madeCmd() (App, tea.Cmd) {
 		return a, nil
 	}
 	var names []string
+	// The stacks importing a database's export: they link it to the
+	// services they made.
+	for _, export := range slices.Sorted(maps.Keys(a.side.imports)) {
+		for _, st := range a.side.imports[export] {
+			if !a.side.asked[st] && !slices.Contains(names, st) {
+				names = append(names, st)
+			}
+		}
+	}
 	switch a.screen {
 	case screenService:
 		_, gs, _ := a.productParts()
@@ -327,14 +371,33 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 			addDB(name, e)
 		}
 	}
-	for _, list := range [][]inventory.Database{a.side.dbs, a.res.dbs} {
-		for _, d := range list {
+	// Then those linked another way: by their own secret, the same stack,
+	// or a stack export.
+	w := a.wiring()
+	for _, d := range a.allDBs() {
+		for _, s := range services {
 			if seen[d.ID] {
+				break
+			}
+			p := srt.PlaceItem(itemOf(s))
+			if p.Product != product {
 				continue
 			}
-			if e, ok := envOf(d.ID, d.Tags); ok {
+			if _, ok := w.Uses(d, s); ok {
+				e := srt.Place(d.ID, d.Tags).Env
+				if e.Name == "" {
+					e = p.Env
+				}
 				addDB(d.ID, e)
 			}
+		}
+	}
+	for _, d := range a.allDBs() {
+		if seen[d.ID] {
+			continue
+		}
+		if e, ok := envOf(d.ID, d.Tags); ok {
+			addDB(d.ID, e)
 		}
 	}
 	// Stacks: the open service's own, then any other naming the product.
@@ -556,19 +619,15 @@ func (a App) previewLines(it sideItem, width int) []string {
 		}
 		out = append(out, a.pairs(facts)...)
 		section("Used by")
-		var users []inventory.Service
-		for _, s := range a.home.snap.Services {
-			if d.Uses(s) {
-				users = append(users, s)
-			}
+		links := a.wiring().Users(d, a.home.snap.Services)
+		if len(links) == 0 {
+			add("  No service found using it.", hintStyle)
 		}
-		if len(users) == 0 {
-			add("  No service's plain settings name its address.", hintStyle)
-		} else {
-			add("  " + names(users))
+		for _, l := range links {
+			out = append(out, ansi.Truncate("  "+l.Service.Name+hintStyle.Render(" · "+l.Text()), width, "…"))
 		}
 		out = append(out, "")
-		add("Found by its address in plain settings. A service that reads the address from a secret (like AWS's standard database secret) does not show here.", hintStyle)
+		add("Found by its address in plain settings, its RDS secret, the same CloudFormation stack, or a stack export. No secret value is read, so a service that reads the address from another secret, outside CloudFormation, does not show here.", hintStyle)
 	case rowPart:
 		out = append(out, a.partLines(it, env, width)...)
 	case rowStack:
@@ -710,6 +769,37 @@ func (a App) secretRefLines(it sideItem, width int) []string {
 		out = append(out, wrap(detail, width, "    ", hintStyle)...)
 	}
 	return out
+}
+
+// allDBs are the databases read, by Home and by :databases, each once.
+func (a App) allDBs() []inventory.Database {
+	var out []inventory.Database
+	seen := map[string]bool{}
+	for _, list := range [][]inventory.Database{a.side.dbs, a.res.dbs} {
+		for _, d := range list {
+			if !seen[d.ID] {
+				seen[d.ID] = true
+				out = append(out, d)
+			}
+		}
+	}
+	return out
+}
+
+// wiring is what the stacks read say about which service uses which
+// database. The open service's own stack counts too: it was found from
+// the service.
+func (a App) wiring() inventory.Wiring {
+	made := a.side.made
+	if a.screen == screenService && a.svc.stackFound && a.svc.target.ARN != "" {
+		made = maps.Clone(made)
+		if made == nil {
+			made = map[string][]inventory.StackPart{}
+		}
+		st := a.svc.stack.Name
+		made[st] = append(slices.Clone(made[st]), inventory.StackPart{Kind: inventory.PartService, ID: a.svc.target.ARN})
+	}
+	return inventory.Wiring{Made: made, Exports: a.side.exports, Imports: a.side.imports}
 }
 
 // findDB is the database with this name, from the lists read.

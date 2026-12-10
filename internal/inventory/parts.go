@@ -30,6 +30,11 @@ const (
 	PartLogin PartKind = "login" // a Cognito user pool
 	PartFiles PartKind = "files" // an S3 bucket
 	PartSite  PartKind = "site"  // an Amplify app's branch
+
+	// Only in StackParts, to link services and databases: a service
+	// (its ARN) and an RDS instance or cluster (its name).
+	PartService PartKind = "service"
+	PartDB      PartKind = "db"
 )
 
 // Service is the AWS service behind a part kind.
@@ -244,7 +249,8 @@ func branchTags(app, branch map[string]string, stage string) map[string]string {
 }
 
 // StackPart is a part a stack made: its kind, and its ID as the stack
-// knows it (a user pool's ID, a bucket's name, an Amplify app's ID).
+// knows it (a user pool's ID, a bucket's name, an Amplify app's ID, a
+// service's ARN, a database's name).
 // Branch is set for an Amplify branch.
 type StackPart struct {
 	Kind   PartKind
@@ -286,6 +292,10 @@ func StackPartOf(typ, id string) (StackPart, bool) {
 		return StackPart{}, false
 	}
 	switch typ {
+	case "AWS::ECS::Service", "AWS::AppRunner::Service":
+		return StackPart{Kind: PartService, ID: id}, true
+	case "AWS::RDS::DBInstance", "AWS::RDS::DBCluster":
+		return StackPart{Kind: PartDB, ID: id}, true
 	case "AWS::Cognito::UserPool":
 		return StackPart{Kind: PartLogin, ID: id}, true
 	case "AWS::S3::Bucket":

@@ -26,7 +26,7 @@ func Detail(_ context.Context, profile string, s inventory.Service) (inventory.D
 	d.Settings, d.EnvFiles = demoSettings(profile, account, s)
 	link(&d.Service, d.Settings)
 	if s.Kind == inventory.KindAppRunner {
-		d.Service.ARN = "arn:aws:apprunner:eu-west-1:" + account + ":service/" + s.Name + "/0a1b2c3d4e5f"
+		d.Service.ARN = serviceARN(profile, s)
 		d.Service.URL = "x7k2p9m4qd.eu-west-1.awsapprunner.com"
 		d.CPU, d.Memory = "1 vCPU", "2 GB"
 		d.HealthCheck = "HTTP /health"

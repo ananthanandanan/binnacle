@@ -183,8 +183,9 @@ Next, in this order:
    show outside us-east-1.
 2. (Built.) Login, files, and website as parts of a product (Cognito, S3, Amplify), in the Service
    column and the Home grid, for each environment.
-3. Link a database to the services that read its address from a secret, through CloudFormation
-   exports and imports ("via stack export"). It reads no secret value.
+3. (Built.) Link a database to the services that read its address from a secret, without reading
+   it: the database's own RDS secret named in their settings, the same CloudFormation stack, or a
+   stack export their stack imports. Each link says how it was found.
 4. `guess: false` in the config file, for teams whose plain names are not production.
 
 Later: CPU and memory on the Service screen (CloudWatch bills it, so it asks first), the map view,

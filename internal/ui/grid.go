@@ -50,6 +50,7 @@ type gridData struct {
 // gridOf sorts Home's services, and the databases read, into the grid.
 func (a App) gridOf() gridData {
 	srt := a.sorter()
+	w := a.wiring()
 	g := gridData{cells: map[string]map[groups.Env]*gridCell{}}
 	cell := func(product string, e groups.Env) *gridCell {
 		if g.cells[product] == nil {
@@ -90,7 +91,7 @@ func (a App) gridOf() gridData {
 		for _, product := range g.products {
 			for e, c := range g.cells[product] {
 				for _, s := range c.services {
-					if d.Uses(s) && !placed {
+					if _, ok := w.Uses(d, s); ok && !placed {
 						de := srt.Place(d.ID, d.Tags).Env
 						if de.Name == "" {
 							de = e
@@ -464,7 +465,7 @@ func (a App) attentionLines(width int) []string {
 	}
 	if a.side.key == a.profile.Name+"@"+a.profile.Region && !a.side.loading {
 		found := risks.Find(risks.Input{Account: a.ident.id.Account, Prod: a.isProd, Services: h.snap.Services,
-			Databases: a.side.dbs, Stacks: a.side.stacks})
+			Databases: a.side.dbs, Stacks: a.side.stacks, Wiring: a.wiring()})
 		shown := 0
 		for _, r := range found {
 			if r.Level == risks.Low || shown == 3 {
