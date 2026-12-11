@@ -130,6 +130,12 @@ staging and production in one account.
 To use a config file somewhere other than `./.binnacle.yaml` or `~/.binnacle.yaml`, pass
 `--config FILE`. See [`docs/config.md`](docs/config.md).
 
+## Contributing
+
+Start with a [discussion](https://github.com/ananthanandanan/binnacle/discussions), and read
+[`CONTRIBUTING.md`](CONTRIBUTING.md). Security problems go privately through
+[`SECURITY.md`](SECURITY.md).
+
 ## License
 
 [MIT](LICENSE)

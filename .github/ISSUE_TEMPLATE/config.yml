@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a bug
+    url: https://github.com/ananthanandanan/binnacle/discussions/new?category=q-a
+    about: Something in Binnacle doesn't work as expected. Start a discussion first.
+  - name: Suggest an idea
+    url: https://github.com/ananthanandanan/binnacle/discussions/new?category=ideas
+    about: Share an idea for Binnacle. Start a discussion first.
+  - name: Report a security problem
+    url: https://github.com/ananthanandanan/binnacle/security/advisories/new
+    about: Privately. Never in public.

@@ -1,0 +1,22 @@
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to see or check in AWS, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: How Binnacle could help. Binnacle only reads, so ideas that change AWS are out of scope.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you post
+      options:
+        - label: This post has no real account IDs, resource names, profile names, or secrets.
+          required: true
