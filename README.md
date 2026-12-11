@@ -100,7 +100,8 @@ long AWS CLI commands or walls of JSON.
   commands.
 
 It only reads. It never creates, changes, or deletes anything in AWS, and it never shows a secret
-value.
+value. [`docs/permissions.md`](docs/permissions.md) lists every AWS call it makes, a ready IAM
+policy, and the few calls that cost money.
 
 See [`docs/design.md`](docs/design.md) for the full design and
 [`docs/mockups.html`](docs/mockups.html) for screen mockups.

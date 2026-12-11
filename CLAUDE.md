@@ -28,7 +28,8 @@ turns off the guess that plain names are production. Next: the release and docs 
   Ledger, profile `acme-dev`, account `123456789012`).
 - **Nothing hard-coded.** Profiles come from `~/.aws/config`, `--profile`, or `AWS_PROFILE`.
   Resources are discovered. Team setup goes in the optional `.binnacle.yaml`.
-- **Read only.** No AWS call that creates, changes, or deletes anything.
+- **Read only.** No AWS call that creates, changes, or deletes anything. A new AWS call goes in
+  `docs/permissions.md` (the policy, the screen table, and the cost table if billed); `permissions_test.go` fails until it does.
 - **Never show secret values.** Not on screen, in logs, in exports, or in tests. Keep key names and
   short local fingerprints only. Only the Wiring check (`v` on the Settings diff or the Service
   screen) reads a secret's value, and only after the user says yes to the list of secrets it will read. It turns each value
