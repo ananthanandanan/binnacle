@@ -17,7 +17,7 @@ func TestAcross(t *testing.T) {
 	prod := []Setting{FromPlain("app", "APP_ENV", "prod"), FromPlain("app", "LOG_LEVEL", "info"), FromPlain("app", "PORT", "8080"),
 		read(FromSecret("app", "SHARED", sm("s/prod-Pr5e6F", "SHARED")), "one"),
 		FromSecret("app", "UNREAD", sm("s/prod-Pr5e6F", "UNREAD"))}
-	rows := Across([][]Setting{dev, staging, prod})
+	rows := Across([][]Setting{dev, staging, prod}, []string{"dev", "staging", "production"})
 	got := map[string]Spread{}
 	for _, r := range rows {
 		got[r.Name] = r
@@ -50,5 +50,31 @@ func TestAcross(t *testing.T) {
 	}
 	if rows[0].Name != "NEW_FEATURE_KEY" || rows[len(rows)-1].Name != "UNREAD" {
 		t.Errorf("a missing key comes first, then rows that need a look: %s … %s", rows[0].Name, rows[len(rows)-1].Name)
+	}
+}
+
+// An environment shown in two columns (a profile of its own, and a
+// profile that holds several) counts once, so values that differ per
+// environment are not taken for an odd one out. Two columns of one
+// environment that differ need a look.
+func TestAcrossCountsEachEnvironmentOnce(t *testing.T) {
+	col := func(appEnv, level, flag string) []Setting {
+		return []Setting{FromPlain("app", "APP_ENV", appEnv), FromPlain("app", "LOG_LEVEL", level), FromPlain("app", "FLAG", flag)}
+	}
+	cols := [][]Setting{col("dev", "debug", "on"), col("staging", "info", "on"), col("prod", "info", "off"),
+		col("staging", "info", "off"), col("prod", "info", "off")}
+	envs := []string{"dev", "staging", "production", "staging", "production"}
+	need := map[string]bool{}
+	for _, r := range Across(cols, envs) {
+		need[r.Name] = r.Need
+	}
+	if need["APP_ENV"] {
+		t.Error("APP_ENV is A B C B C: one value per environment, which is normal")
+	}
+	if !need["LOG_LEVEL"] {
+		t.Error("LOG_LEVEL is A B B B B: dev differs from staging and production, which share a value")
+	}
+	if !need["FLAG"] {
+		t.Error("FLAG differs between the two staging columns, which should match")
 	}
 }

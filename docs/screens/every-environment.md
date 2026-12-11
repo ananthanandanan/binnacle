@@ -14,30 +14,30 @@ out.
 
 ```text
   storefront-staging-api in every environment
-  5 services · 14 settings · 7 need a look · hide same: on
+  5 services · 14 settings · 3 need a look · hide same: on
   could not read acme-sandbox (demo: no services for profile acme-sandbox)
 
-    NAME                  acme-dev      acme-staging  acme-prod     staging       prod
-  › APP_ENV               A             B             C             B             C
-    DATABASE_URL          A             B             C             B             C
-    FEATURE_NEW_CHECKOUT  A             A             B             A             B
-    LEDGER_API_URL        A             B             C             B             C
+    NAME                  acme-dev      acme-staging  acme-prod     staging       production
+  › FEATURE_NEW_CHECKOUT  A             A             B             A             B
     LOG_LEVEL             A             B             B             B             B
-    SENTRY_DSN            A             B             C             B             C
     WEBHOOK_SECRET        A             B             B             B             B
+    APP_ENV               A             B             C             B             C
     CDN_URL               –             –             A             –             A
+    DATABASE_URL          A             B             C             B             C
     DB_PASSWORD           secret        secret        secret        secret        secret
     DEBUG_TOOLBAR         –             A             –             A             –
+    LEDGER_API_URL        A             B             C             B             C
     LEDGER_SHARED_SECRET  secret        secret        secret        secret        secret
     MAPS_API_KEY          secret        secret        secret        secret        secret
     SEED_DATA             A             –             –             –             –
+    SENTRY_DSN            A             B             C             B             C
 
-  APP_ENV
-    acme-dev      A       dev
-    acme-staging  B       staging
-    acme-prod     C       prod
-    staging       B       staging
-    prod          C       prod
+  FEATURE_NEW_CHECKOUT
+    acme-dev      A       true
+    acme-staging  A       true
+    acme-prod     B       false
+    staging       A       true
+    production    B       false
 
   ←→ columns · v values · h hide same · r refresh · esc back · ? help · q quit
 ```
@@ -96,8 +96,12 @@ compare secrets and plain values alike.
 How to read a row:
 
 - **`A B C`**, every value different: normal. Each environment has its own database address.
-- **`A B B`**, one differs from values others share: **needs a look**. One environment may have
-  been missed in a change. These rows come first, and the header counts them.
+- **`A B B`**, one environment differs from a value two or more others share: **needs a look**.
+  One environment may have been missed in a change. These rows come first, and the header counts
+  them.
+- Each environment counts once. When one shows in two columns, as `acme-staging` and `staging`
+  above, `A B C B C` is still one value per environment: normal. If the two columns of one
+  environment differ from each other, the row needs a look, since they should match.
 - **`A A A`**, the same everywhere: hidden while `hide same` is on (the default). `h` shows them.
 
 ### Under the table
@@ -126,12 +130,6 @@ and this list together.
     `e` asks AWS with each profile in your `~/.aws/config`, not only the one you are on. A profile
     whose login has expired shows under `could not read`, and the rest still work. Profiles you
     want compared need the read permissions too.
-
-!!! tip "One environment, twice"
-
-    When the same environment shows in two columns, as `acme-staging` and `staging` above, a value
-    that differs per environment reads `A B C B C`. That counts as "need a look", since `B` and `C`
-    are shared. Compare the columns you care about, or use `d` for two services.
 
 ## Questions
 

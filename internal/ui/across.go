@@ -243,13 +243,14 @@ func (a App) loadedAcross(msg acrossMsg) App {
 func (a App) acrossRows() []settings.Spread {
 	v := a.across
 	cols := make([][]settings.Setting, len(v.cols))
+	envs := make([]string, len(v.cols)) // so an environment shown twice counts once
 	for i, c := range v.cols {
-		cols[i] = c.detail.Settings
+		cols[i], envs[i] = c.detail.Settings, c.env.Name
 		if v.found != nil {
 			cols[i] = secrets.Apply(c.profile, cols[i], v.found)
 		}
 	}
-	return settings.Across(cols)
+	return settings.Across(cols, envs)
 }
 
 // shownRows is the rows on screen: all, or without the ones that are the
