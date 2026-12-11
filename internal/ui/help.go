@@ -214,44 +214,6 @@ func (a App) updateHelp(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return a, nil
 }
 
-// marksBody is the legend: what each mark and colour means, on every
-// screen. m in help shows it.
-func (a App) marksBody() string {
-	width := max(a.width, 20) - 4 // 4 is the body padding
-	type mark struct{ mark, means string }
-	rows := []mark{
-		{a.colored("●", colorGood), "running, healthy, or done"},
-		{a.colored("◐", colorWarn), "in progress: a deploy, a rollout step, a health check"},
-		{a.colored("▲", colorWarn), "needs a look: degraded, a risk, a warning"},
-		{a.colored("✘", colorBad), "failed, or missing"},
-		{a.colored("○", colorInfo), "paused, or not started yet"},
-		{a.colored("✔", colorGood), "checked, and fine"},
-		{hintStyle.Render("–"), "none, or nothing to show"},
-		{a.colored("⚑", colorWarn), "a secret more than one service reads"},
-		{"db?", "a database address in a secret that nothing links"},
-		{hintStyle.Render("+2"), "two more of this kind, not named to save room"},
-		{"NO ENV  ?", "no environment: nothing says where it runs"},
-		{"◀ ▶ ≠ !", "diff: left only, right only, different, same secret"},
-	}
-	lines := []string{boldStyle.Render("What the marks mean"), ""}
-	for _, r := range rows {
-		pad := strings.Repeat(" ", max(1, 11-ansi.StringWidth(r.mark)))
-		lines = append(lines, r.mark+pad+r.means)
-	}
-	lines = append(lines, "")
-	colours := a.colored("red", colorBad) + " production, failed, or a high risk · " + a.colored("amber", colorWarn) +
-		" take care · " + a.colored("green", colorGood) + " fine"
-	lines = append(lines, colours, "", hintStyle.Render("m or esc back to the keys · ? close this help"))
-	var b strings.Builder
-	for i, l := range lines {
-		if i > 0 {
-			b.WriteString("\n")
-		}
-		b.WriteString(ansi.Truncate(l, width, "…"))
-	}
-	return b.String()
-}
-
 // helpBody is the help for the current screen, below the top bar.
 func (a App) helpBody() string {
 	if a.marks {

@@ -30,6 +30,8 @@ nav = [
     { "A 5-minute tour" = "start/tour.md" },
   ] },
   { "Reference" = [
+    { "All keys" = "reference/keys.md" },
+    { "Glossary" = "reference/glossary.md" },
     { "Config file" = "config.md" },
     { "Permissions and costs" = "permissions.md" },
   ] },

@@ -44,6 +44,8 @@ These rules apply to everyone who changes the code, human or AI agent.
 - `docs/`: the user docs site (Zensical, `zensical.toml`, published to GitHub Pages by
   `.github/workflows/docs.yml`). `docs/design.md` and `docs/mockups.html` are for developers and
   are left out of the site.
+- `internal/docgen`: writes `docs/reference/keys.md` and the glossary's marks table from the
+  help (`internal/ui/help.go`) and the legend (`internal/ui/marks.go`).
 
 ## Before you finish
 
@@ -51,6 +53,8 @@ These rules apply to everyone who changes the code, human or AI agent.
 - A UI change has a test (see `internal/ui/*_test.go`: `press`, `checkFits` for 80×24), and you ran
   it in `go run . --demo`.
 - A fix comes with a test that fails without it.
+- Changed a key, a help note, or a mark? Run `go run ./internal/docgen`; a test fails until the
+  docs match.
 - Any doc your change makes wrong is fixed in the same commit. If you changed `docs/`, the site
   builds with no warnings: `docker run --rm -v "$PWD":/docs zensical/zensical:0.1.6 build --clean
   --strict` (or `pip install zensical==0.1.6`, then `zensical build --clean --strict`).
