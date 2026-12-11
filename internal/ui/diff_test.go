@@ -171,3 +171,23 @@ func checkFits(t *testing.T, name, view string) {
 		}
 	}
 }
+
+// A profile that holds the same product in another environment: d picks
+// from it, on the twin, not from the next profile.
+func TestDiffPicksHereWhenTwinHere(t *testing.T) {
+	a := openNamed(t, demoHomeOf(t, "acme-main"), "storefront-staging-api")
+	a, _ = press(t, a, runes("d"))
+	if a.screen != screenPick || a.diff.profile != "acme-main" {
+		t.Fatalf("d should pick from this profile: screen %v, profile %q", a.screen, a.diff.profile)
+	}
+	if got := a.diff.pickVisible()[a.diff.cursor].Name; got != "storefront-prod-api" {
+		t.Errorf("the cursor should start on the twin, is on %s", got)
+	}
+
+	// No twin here: the next profile, as before.
+	a = openNamed(t, demoHomeOf(t, "acme-main"), "ledger-worker")
+	a, _ = press(t, a, runes("d"))
+	if a.diff.profile != "acme-dev" {
+		t.Errorf("with no twin here, d should pick from the next profile, is on %q", a.diff.profile)
+	}
+}

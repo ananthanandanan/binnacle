@@ -120,12 +120,16 @@ func (a App) nextProfile(p string) string {
 	return names[0]
 }
 
-// openPick shows the pick screen. It starts on the next profile, since a
-// diff is most often between environments.
+// openPick shows the pick screen. A diff is most often between
+// environments, so it starts on this profile when it holds the same
+// product in another environment, else on the next profile.
 func (a App) openPick() (App, tea.Cmd) {
 	from := a.diff.rightFrom
 	if from == "" {
 		from = a.nextProfile(a.profile.Name)
+		if a.twinHere().Name != "" {
+			from = a.profile.Name
+		}
 	}
 	a.screen = screenPick
 	return a.pickFrom(from)
@@ -155,6 +159,10 @@ func (a App) loadedPick(msg pickListMsg) App {
 	d.loading = false
 	d.snap, d.err = msg.snap, msg.err
 	want := a.svc.target.Name
+	if d.profile == a.profile.Name {
+		// The open service itself is no use here: start on its twin.
+		want = a.twinHere().Name
+	}
 	if d.right.Name != "" && d.rightFrom == d.profile {
 		want = d.right.Name
 	}
@@ -165,6 +173,25 @@ func (a App) loadedPick(msg pickListMsg) App {
 		}
 	}
 	return a
+}
+
+// twinHere is the open service's product in another environment of this
+// profile, from Home's list; empty when there is none.
+func (a App) twinHere() inventory.Service {
+	me := a.placeOf(a.svc.target)
+	if me.Product == "" || me.Env.Name == "" {
+		return inventory.Service{}
+	}
+	for _, s := range a.home.snap.Services {
+		p := a.placeOf(s)
+		if sameService(s, a.svc.target) || p.Product != me.Product || p.Env.Name == "" || p.Env == me.Env {
+			continue
+		}
+		if p.Part == me.Part {
+			return s
+		}
+	}
+	return inventory.Service{}
 }
 
 // pickVisible is the pick list's services that match the filter.
