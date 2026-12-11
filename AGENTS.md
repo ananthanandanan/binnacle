@@ -42,8 +42,8 @@ These rules apply to everyone who changes the code, human or AI agent.
 - `internal/logs`, `internal/changes`, `internal/risks`, `internal/cost`: their screens' AWS reads.
 - `internal/demo`: the made-up data behind `--demo` and most UI tests.
 - `docs/`: the user docs site (Zensical, `zensical.toml`, published to GitHub Pages by
-  `.github/workflows/docs.yml`). `docs/design.md` and `docs/mockups.html` are for developers and
-  are left out of the site.
+  `.github/workflows/docs.yml`). `docs/README.md` says which change touches which doc.
+  `docs/design.md` and `docs/mockups.html` are for developers and are left out of the site.
 - `internal/docgen`: writes `docs/reference/keys.md` and the glossary's marks table from the
   help (`internal/ui/help.go`) and the legend (`internal/ui/marks.go`).
 
