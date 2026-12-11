@@ -63,13 +63,32 @@ func Paths() (configPath, credentialsPath string, err error) {
 	return configPath, credentialsPath, nil
 }
 
-// Load lists the profiles from the default file paths.
+// Load lists the profiles from the default file paths. AWS_REGION, or else
+// AWS_DEFAULT_REGION, wins over every profile's own region, as it does in
+// the AWS SDK and CLI, so the region shown is the one AWS is asked.
 func Load() ([]Profile, error) {
 	configPath, credentialsPath, err := Paths()
 	if err != nil {
 		return nil, err
 	}
-	return LoadFiles(configPath, credentialsPath)
+	profiles, err := LoadFiles(configPath, credentialsPath)
+	if r := EnvRegion(); r != "" {
+		for i := range profiles {
+			profiles[i].Region = r
+		}
+	}
+	return profiles, err
+}
+
+// EnvRegion is the region set by AWS_REGION, or else AWS_DEFAULT_REGION,
+// or "" when neither is.
+func EnvRegion() string {
+	for _, v := range []string{"AWS_REGION", "AWS_DEFAULT_REGION"} {
+		if r := strings.TrimSpace(os.Getenv(v)); r != "" {
+			return r
+		}
+	}
+	return ""
 }
 
 // LoadFiles lists the profiles in the given files. A missing file counts as

@@ -2,6 +2,7 @@ package awsprofile
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -111,5 +112,29 @@ func TestPathsDefault(t *testing.T) {
 	}
 	if want := filepath.Join("/home/tester", ".aws", "credentials"); creds != want {
 		t.Errorf("credentials = %q, want %q", creds, want)
+	}
+}
+
+// AWS_REGION, or else AWS_DEFAULT_REGION, is the region the AWS SDK uses
+// over the profile's own, so it is the one to show.
+func TestEnvRegionWins(t *testing.T) {
+	dir := t.TempDir()
+	config := filepath.Join(dir, "config")
+	if err := os.WriteFile(config, []byte("[profile acme-dev]\nregion = eu-west-1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AWS_CONFIG_FILE", config)
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", filepath.Join(dir, "none"))
+	for _, c := range []struct{ region, defaultRegion, want string }{
+		{"", "", "eu-west-1"},
+		{"", "ap-south-1", "ap-south-1"},
+		{"us-west-2", "ap-south-1", "us-west-2"},
+	} {
+		t.Setenv("AWS_REGION", c.region)
+		t.Setenv("AWS_DEFAULT_REGION", c.defaultRegion)
+		profiles, err := Load()
+		if err != nil || len(profiles) != 1 || profiles[0].Region != c.want {
+			t.Errorf("AWS_REGION=%q AWS_DEFAULT_REGION=%q: got %+v, %v; want region %s", c.region, c.defaultRegion, profiles, err, c.want)
+		}
 	}
 }
