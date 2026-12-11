@@ -271,6 +271,7 @@ type sideItem struct {
 	users   []inventory.Service // for secrets: the services that read them
 	part    inventory.Part      // for a login, files, or website
 	gap     bool                // a db? row: users read a database address from a secret nothing links
+	maybe   []string            // a db? row: databases named like the product that nothing links
 	via     string              // for one: the stack that made it, if that is how it was found
 }
 
@@ -396,14 +397,6 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 			}
 		}
 	}
-	for _, d := range a.allDBs() {
-		if seen[d.ID] {
-			continue
-		}
-		if e, ok := envOf(d.ID, d.Tags); ok {
-			addDB(d.ID, e)
-		}
-	}
 	// A service that reads a database's address from a secret, with no
 	// database linked: a "db?" row says so, instead of showing nothing.
 	gapUsers := map[groups.Env][]inventory.Service{}
@@ -423,8 +416,24 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 			gapUsers[p.Env] = append(gapUsers[p.Env], s)
 		}
 	}
+	// Databases only named like the product: a row of their own, or, when
+	// the product has a db?, named there as maybe the one, since nothing
+	// links them either.
+	var maybe []string
+	for _, d := range a.allDBs() {
+		if seen[d.ID] {
+			continue
+		}
+		if e, ok := envOf(d.ID, d.Tags); ok {
+			if len(gapUsers) > 0 {
+				maybe = append(maybe, d.ID)
+				continue
+			}
+			addDB(d.ID, e)
+		}
+	}
 	for e, users := range gapUsers {
-		add(e, sideItem{label: "db?", kind: "secret", order: rowDB, gap: true, users: users})
+		add(e, sideItem{label: "db?", kind: "secret", order: rowDB, gap: true, users: users, maybe: maybe})
 	}
 
 	// Stacks: the open service's own, then any other naming the product.
@@ -718,6 +727,13 @@ func (a App) gapLines(it sideItem, env string, width int) []string {
 	out = append(out, wrap("Binnacle does not read secret values on its own, and nothing else links these services to a database: not a plain setting, the database's RDS secret, a stack that made both, or a stack export (imported by the service's stack, or by the stack that made the secret).", width, "", hintStyle)...)
 	out = append(out, "")
 	out = append(out, wrap("Any of those would link it. A database made by hand, or a secret filled in by hand, leaves no trail to follow.", width, "", hintStyle)...)
+	if len(it.maybe) > 0 {
+		out = append(out, "", "Named like this product, but nothing links it:")
+		for _, id := range it.maybe {
+			out = append(out, ansi.Truncate("  "+id, width, "…"))
+		}
+		out = append(out, wrap("It may be the one. :databases shows it.", width, "", hintStyle)...)
+	}
 	return out
 }
 

@@ -1,10 +1,13 @@
 package ui
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
 func TestWatchGoing(t *testing.T) {
@@ -109,5 +112,26 @@ func TestWatchNotForAppRunner(t *testing.T) {
 	a, _ = press(t, a, runes("w"))
 	if a.screen != screenService || !strings.Contains(ansi.Strip(a.View().Content), "Deploy watch is for ECS services only") {
 		t.Errorf("w on App Runner should say why not:\n%s", ansi.Strip(a.View().Content))
+	}
+}
+
+// After watching a deploy go on, the Service screen is out of date: esc
+// reads it again. With nothing going on, esc reads nothing.
+func TestWatchEscRereadsAfterDeploy(t *testing.T) {
+	for _, c := range []struct {
+		profile, name string
+		want          int
+	}{{"acme-staging", "ledger-api", 1}, {"acme-dev", "storefront-api", 0}} {
+		a := demoService(t, c.profile, c.name)
+		reads := 0
+		describe := a.svc.describe
+		a.svc.describe = func(ctx context.Context, profile string, s inventory.Service) (inventory.Detail, error) {
+			reads++
+			return describe(ctx, profile, s)
+		}
+		a, _ = press(t, a, runes("w"), esc)
+		if a.screen != screenService || reads != c.want || a.svc.target.Name != c.name {
+			t.Errorf("%s: esc from Deploy watch read the service %d times, want %d", c.name, reads, c.want)
+		}
 	}
 }

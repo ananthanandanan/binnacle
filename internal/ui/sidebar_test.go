@@ -65,16 +65,16 @@ func TestProductStrip(t *testing.T) {
 }
 
 func TestNoStripAlone(t *testing.T) {
-	// reports is its product's only service; the line shows its
-	// database too, and db? (it reads a database address from a secret
-	// nothing links), so ] can move there.
+	// reports is its product's only service; the line shows db? (it reads
+	// a database address from a secret nothing links), so ] can move
+	// there. The database only named like it is named in db?'s details.
 	a := openNamed(t, demoHomeOf(t, "acme-main"), "reports")
-	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "reports · NO ENVIRONMENT ›[reports] db db?  [ ] move") {
-		t.Errorf("the line should show the databases:\n%s", view)
+	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "reports · NO ENVIRONMENT ›[reports] db?  [ ] move") {
+		t.Errorf("the line should show db?:\n%s", view)
 	}
 	a, _ = press(t, a, runes("]"))
-	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "[reports] ›db") || !strings.Contains(view, "reports-db-old") {
-		t.Errorf("] should move to the database and show it:\n%s", view)
+	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "[reports] ›db?") || !strings.Contains(view, "reports-db-old") {
+		t.Errorf("] should move to db? and name the database:\n%s", view)
 	}
 }
 
@@ -379,5 +379,31 @@ func TestDatabaseGap(t *testing.T) {
 		if !gap {
 			t.Error("reports' grid cell should say db?")
 		}
+	}
+}
+
+// A product whose service reads its database's address from a secret
+// nothing links shows db?, not also a db row for a database only named
+// like it: that one is named in db?'s details instead, as maybe the one.
+func TestDBGapNamesUnlinkedDatabase(t *testing.T) {
+	a := openNamed(t, demoHomeOf(t, "acme-main"), "reports")
+	m, _ := a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	a = m.(App)
+	rows, _ := a.sideRows()
+	var gap *sideItem
+	for i, r := range rows {
+		if r.order == rowDB && !r.gap {
+			t.Errorf("reports should show no db row next to db?, has %q", r.name)
+		}
+		if r.gap {
+			gap = &rows[i]
+		}
+	}
+	if gap == nil {
+		t.Fatal("reports should have a db? row")
+	}
+	view := ansi.Strip(strings.Join(a.gapLines(*gap, "", 60), "\n"))
+	if !strings.Contains(view, "Named like this product, but nothing links it:") || !strings.Contains(view, "reports-db-old") {
+		t.Errorf("db?'s details should name reports-db-old:\n%s", view)
 	}
 }

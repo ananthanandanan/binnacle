@@ -27,6 +27,7 @@ type watchView struct {
 	err     error
 	offset  int
 	note    string
+	moving  bool // a read saw a deploy going on, so the Service screen is out of date
 }
 
 // watchMsg is the answer to reading a rollout.
@@ -78,7 +79,11 @@ func (a App) loadedWatch(msg watchMsg) (App, tea.Cmd) {
 	if msg.err == nil {
 		v.r = msg.r
 	}
-	if p, ok := inventory.RolloutProgress(v.r); msg.err == nil && (!ok || p.State != inventory.StepWorking) {
+	p, ok := inventory.RolloutProgress(v.r)
+	if ok && p.State == inventory.StepWorking {
+		v.moving = true
+	}
+	if msg.err == nil && (!ok || p.State != inventory.StepWorking) {
 		return a, nil // finished, failed, or nothing to watch: stop reading
 	}
 	gen := v.gen
@@ -103,6 +108,11 @@ func (a App) updateWatch(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "esc":
 		a.screen = screenService
 		a.watch.gen++ // stop reading
+		if v.moving {
+			// A deploy went on while watching: read the service again, so
+			// its screen shows the new version and settings.
+			return a.openService(a.svc.target, true)
+		}
 	case "r":
 		if !v.loading {
 			v.gen++ // drop the waiting tick, so reads do not double up
