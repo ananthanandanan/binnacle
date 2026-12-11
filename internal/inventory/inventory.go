@@ -138,7 +138,7 @@ func Sort(services []Service) {
 
 // Alert is one line in "Needs attention".
 type Alert struct {
-	Urgent  bool   // shown with ▲; otherwise ●
+	State   State  // the service's state, which gives the line its mark
 	Service string // the service it is about
 	Text    string
 }
@@ -150,17 +150,17 @@ func Attention(services []Service, now time.Time) []Alert {
 	for _, s := range services {
 		switch s.State {
 		case StateFailed:
-			urgent = append(urgent, Alert{true, s.Name, "last deploy failed"})
+			urgent = append(urgent, Alert{s.State, s.Name, "last deploy failed"})
 		case StateDegraded:
-			urgent = append(urgent, Alert{true, s.Name, fmt.Sprintf("%d of %d tasks running", s.Running, s.Desired)})
+			urgent = append(urgent, Alert{s.State, s.Name, fmt.Sprintf("%d of %d tasks running", s.Running, s.Desired)})
 		case StateDeploying:
 			text := "deploy running"
 			if !s.LastDeploy.IsZero() {
 				text += " (" + Since(now, s.LastDeploy) + ")"
 			}
-			urgent = append(urgent, Alert{true, s.Name, text})
+			urgent = append(urgent, Alert{s.State, s.Name, text})
 		case StatePaused:
-			info = append(info, Alert{false, s.Name, "paused"})
+			info = append(info, Alert{s.State, s.Name, "paused"})
 		}
 	}
 	return append(urgent, info...)

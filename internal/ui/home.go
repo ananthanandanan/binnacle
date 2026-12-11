@@ -214,10 +214,7 @@ func (a App) serviceScreen() string {
 	if alerts := inventory.Attention(all, h.snap.At); len(alerts) > 0 {
 		below.WriteString(boldStyle.Render("Needs attention") + "\n")
 		for _, al := range alerts {
-			mark := a.colored("●", colorInfo)
-			if al.Urgent {
-				mark = a.colored("▲", colorBad)
-			}
+			mark := a.stateMark(al.State)
 			below.WriteString(mark + " " + al.Service + ": " + al.Text + "\n")
 		}
 	}

@@ -136,7 +136,7 @@ func TestHelpMarks(t *testing.T) {
 		}
 		a, _ = press(t, a, runes("m"))
 		view := ansi.Strip(a.View().Content)
-		for _, want := range []string{"What the marks mean", "◐", "in progress", "✘", "failed, or missing", "db?", "NO ENV", "red production, or failed (✘)"} {
+		for _, want := range []string{"What the marks mean", "◐", "in progress", "✘", "failed, or missing", "db?", "NO ENV", "red production, failed, or a high risk"} {
 			if !strings.Contains(view, want) {
 				t.Errorf("the legend should show %q:\n%s", want, view)
 			}

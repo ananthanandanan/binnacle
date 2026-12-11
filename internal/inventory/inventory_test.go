@@ -91,10 +91,10 @@ func TestAttention(t *testing.T) {
 		{Name: "e", State: StateFailed},
 	}, now)
 	want := []Alert{
-		{true, "c", "deploy running (3m)"},
-		{true, "d", "1 of 2 tasks running"},
-		{true, "e", "last deploy failed"},
-		{false, "b", "paused"},
+		{StateDeploying, "c", "deploy running (3m)"},
+		{StateDegraded, "d", "1 of 2 tasks running"},
+		{StateFailed, "e", "last deploy failed"},
+		{StatePaused, "b", "paused"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v\nwant %+v", got, want)

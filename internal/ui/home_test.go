@@ -184,3 +184,20 @@ func TestHomeRefreshRereadsDatabases(t *testing.T) {
 		t.Errorf("r should read the databases again: %d reads", reads)
 	}
 }
+
+// Needs attention marks each service the way the list does: one mark
+// per meaning, as the legend (m in help) says.
+func TestAttentionUsesStateMarks(t *testing.T) {
+	list := flat(demoHomeOf(t, "acme-dev").View().Content)
+	grid := flat(demoHomeOf(t, "acme-main").View().Content)
+	for view, wants := range map[string][]string{
+		list: {"✘ ledger-api: last deploy failed", "▲ helpdesk-api: 1 of 2 tasks running"},
+		grid: {"◐ helpdesk-api-staging: deploy running", "○ reports: paused"},
+	} {
+		for _, want := range wants {
+			if !strings.Contains(view, want) {
+				t.Errorf("Needs attention should show %q:\n%s", want, view)
+			}
+		}
+	}
+}

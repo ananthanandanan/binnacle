@@ -479,10 +479,7 @@ func (a App) attentionLines(width int) []string {
 		out = append(out, mark+" "+ansi.Truncate(text, width-2, "…"))
 	}
 	for _, al := range inventory.Attention(h.snap.Services, h.snap.At) {
-		mark := a.colored("●", colorInfo)
-		if al.Urgent {
-			mark = a.colored("▲", colorBad)
-		}
+		mark := a.stateMark(al.State)
 		add(mark, al.Service+": "+al.Text)
 	}
 	if a.side.key == a.profile.Name+"@"+a.profile.Region && !a.side.loading {
@@ -506,7 +503,7 @@ func (a App) attentionLines(width int) []string {
 	}
 	if c, ok := a.costs[a.profile.Name]; ok && !c.loading && c.err == nil {
 		this, _ := c.report.Totals()
-		add(hintStyle.Render("●"), "this month so far "+money(this, c.report.Unit)+hintStyle.Render(" (read "+c.at.Local().Format("15:04")+")"))
+		add(hintStyle.Render("$"), "this month so far "+money(this, c.report.Unit)+hintStyle.Render(" (read "+c.at.Local().Format("15:04")+")"))
 	}
 	for _, p := range h.snap.Problems {
 		out = append(out, hintStyle.Render(ansi.Truncate("Could not read "+p, width, "…")))

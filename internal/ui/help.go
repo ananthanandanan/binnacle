@@ -239,7 +239,7 @@ func (a App) marksBody() string {
 		lines = append(lines, r.mark+pad+r.means)
 	}
 	lines = append(lines, "")
-	colours := a.colored("red", colorBad) + " production, or failed (✘) · " + a.colored("amber", colorWarn) +
+	colours := a.colored("red", colorBad) + " production, failed, or a high risk · " + a.colored("amber", colorWarn) +
 		" take care · " + a.colored("green", colorGood) + " fine"
 	lines = append(lines, colours, "", hintStyle.Render("m or esc back to the keys · ? close this help"))
 	var b strings.Builder
