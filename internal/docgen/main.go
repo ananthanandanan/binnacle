@@ -3,7 +3,10 @@
 //
 //   - docs/reference/keys.md, every screen's keys, from the help (?);
 //   - the marks table in docs/reference/glossary.md, from the legend (m
-//     in help), between its begin and end comments.
+//     in help), between its begin and end comments;
+//   - each screen page's keys table (docs/screens/*.md), between
+//     "<!-- keys: TITLE -->" and "<!-- end of keys -->", TITLE being the
+//     screen's title in internal/ui/docs.go.
 //
 // Run it from the repo root after changing a key, a help note, or a mark:
 //
@@ -18,6 +21,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -29,6 +33,7 @@ const (
 	glossaryPath = "docs/reference/glossary.md"
 	marksBegin   = "<!-- marks: made by go run ./internal/docgen from internal/ui/marks.go; do not edit by hand -->"
 	marksEnd     = "<!-- end of marks -->"
+	screensGlob  = "docs/screens/*.md"
 )
 
 func main() {
@@ -49,6 +54,8 @@ func main() {
 // generate returns each generated file's path, under root, and what it
 // should hold.
 func generate(root string) (map[string][]byte, error) {
+	files := map[string][]byte{filepath.Join(root, keysPath): []byte(keysPage())}
+
 	glossary := filepath.Join(root, glossaryPath)
 	old, err := os.ReadFile(glossary)
 	if err != nil {
@@ -62,10 +69,49 @@ func generate(root string) (map[string][]byte, error) {
 	g.Write(old[:begin+len(marksBegin)])
 	g.WriteString("\n\n" + marksTable() + "\n")
 	g.Write(old[end:])
-	return map[string][]byte{
-		filepath.Join(root, keysPath): []byte(keysPage()),
-		glossary:                      g.Bytes(),
-	}, nil
+	files[glossary] = g.Bytes()
+
+	// Screen pages: each "<!-- keys: TITLE -->" block gets that screen's
+	// keys table, up to "<!-- end of keys -->".
+	pages, err := filepath.Glob(filepath.Join(root, screensGlob))
+	if err != nil {
+		return nil, err
+	}
+	byTitle := map[string]ui.DocScreen{}
+	for _, s := range ui.DocScreens() {
+		byTitle[s.Title] = s
+	}
+	for _, page := range pages {
+		old, err := os.ReadFile(page)
+		if err != nil {
+			return nil, err
+		}
+		body, err := fillKeys(string(old), byTitle)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", page, err)
+		}
+		files[page] = []byte(body)
+	}
+	return files, nil
+}
+
+// keysBlock finds a screen page's keys blocks: the begin comment names
+// the screen, as titled in internal/ui/docs.go.
+var keysBlock = regexp.MustCompile(`(?s)(<!-- keys: ([^>]+?) -->).*?(<!-- end of keys -->)`)
+
+// fillKeys puts each named screen's keys table in its block.
+func fillKeys(page string, byTitle map[string]ui.DocScreen) (string, error) {
+	var err error
+	out := keysBlock.ReplaceAllStringFunc(page, func(block string) string {
+		m := keysBlock.FindStringSubmatch(block)
+		s, ok := byTitle[m[2]]
+		if !ok {
+			err = fmt.Errorf("no screen titled %q (see docOrder in internal/ui/docs.go)", m[2])
+			return block
+		}
+		return m[1] + "\n\n" + keysTable(s) + "\n" + m[3]
+	})
+	return out, err
 }
 
 // keysPage is the whole keys page.
@@ -90,13 +136,20 @@ screen's keys, and ` + "`m`" + ` there explains every mark (see the [glossary](g
 While you type a filter or in the palette, keys are text: ` + "`?`, `:`, and `q`" + ` type themselves.
 `)
 	for _, s := range ui.DocScreens() {
-		b.WriteString("\n## " + s.Title + "\n\n| Key | Does |\n| --- | --- |\n")
-		for _, k := range s.Keys {
-			b.WriteString("| " + keyCells(k.Keys) + " | " + cell(k.Does) + " |\n")
-		}
+		b.WriteString("\n## " + s.Title + "\n\n" + keysTable(s))
 		if s.Note != "" {
 			b.WriteString("\n" + escape(s.Note) + "\n")
 		}
+	}
+	return b.String()
+}
+
+// keysTable is one screen's keys as a Markdown table.
+func keysTable(s ui.DocScreen) string {
+	var b strings.Builder
+	b.WriteString("| Key | Does |\n| --- | --- |\n")
+	for _, k := range s.Keys {
+		b.WriteString("| " + keyCells(k.Keys) + " | " + cell(k.Does) + " |\n")
 	}
 	return b.String()
 }
