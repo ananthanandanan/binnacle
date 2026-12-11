@@ -160,9 +160,9 @@ The line has no request ID Binnacle can find: no `request_id=`, `requestId`, `tr
 
 ### Why does `t` say no other environment has this app?
 
-It found the app in no other profile, or only where you are. It matches by name, with words like
-`dev`, `staging`, and `prod` taken out, so `storefront-staging-api` and `storefront-prod-api` are
-the same app.
+It found the app in no other profile, or only where you are. It looks for the same product and
+part, sorted the way Home sorts them, so `storefront-staging-api` and `storefront-prod-api` are the
+same app. `:groups` shows how each service was sorted.
 
 ### Can the logs miss a line?
 

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ananthanandanan/binnacle/internal/groups"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/settings"
 )
@@ -116,9 +118,9 @@ func TestAcrossNeverShowsSecrets(t *testing.T) {
 func TestAcrossColumns(t *testing.T) {
 	// Names with the environment in them: one profile, two columns.
 	cols := []acrossCol{
-		{profile: "acme", service: inventory.Service{Name: "helpdesk-staging"}},
-		{profile: "acme", service: inventory.Service{Name: "helpdesk-production"}},
-		{profile: "acme-dev", service: inventory.Service{Name: "helpdesk"}},
+		{profile: "acme", service: inventory.Service{Name: "helpdesk-staging"}, env: groups.Env{Name: "staging"}, envFrom: "name"},
+		{profile: "acme", service: inventory.Service{Name: "helpdesk-production"}, env: groups.Env{Name: "production"}, envFrom: "name"},
+		{profile: "acme-dev", service: inventory.Service{Name: "helpdesk"}, env: groups.Env{Name: "dev"}, envFrom: "profile"},
 	}
 	labelColumns(cols)
 	if cols[0].label != "staging" || cols[1].label != "production" || cols[2].label != "acme-dev" {
@@ -163,5 +165,28 @@ func TestAcrossDetailFollowsColumns(t *testing.T) {
 	a.across.first = 8 // past what fits: the last six
 	if d := detail(); !strings.Contains(d, "env4") || !strings.Contains(d, "env9") {
 		t.Errorf("at the end: the last six:\n%s", d)
+	}
+}
+
+// e and Logs t find the app the way Home sorts services, so a team's own
+// environment word from the config file counts: storefront-live-api is
+// the same app as storefront-staging-api once "live" is an environment.
+func TestAcrossUsesConfigWords(t *testing.T) {
+	cfg := groups.Config{Environments: []groups.EnvRule{{Name: "staging"}, {Name: "live", Production: true}}}
+	snap := inventory.Snapshot{Services: []inventory.Service{
+		{Name: "storefront-live-api"}, {Name: "storefront-staging-api"}, {Name: "storefront-live-web"},
+	}}
+	list := func(context.Context, string) (inventory.Snapshot, error) { return snap, nil }
+	describe := func(context.Context, string, inventory.Service) (inventory.Detail, error) {
+		return inventory.Detail{}, nil
+	}
+	key := appKey{name: "storefront-live-api", product: "storefront", part: "api", cfg: cfg}
+	cols, _, _ := findEverywhere(context.Background(), []string{"acme-main"}, key, list, describe)
+	var got []string
+	for _, c := range cols {
+		got = append(got, c.service.Name+"="+c.label)
+	}
+	if want := "storefront-staging-api=staging storefront-live-api=live"; strings.Join(got, " ") != want {
+		t.Errorf("columns %q, want %q", strings.Join(got, " "), want)
 	}
 }

@@ -46,7 +46,7 @@ func (a App) startTwin() (App, tea.Cmd) {
 		return a, nil
 	}
 	v.note = "Looking for " + a.svc.target.Name + " in every profile…"
-	gen, profiles, app := v.gen, a.profileNames(), a.svc.target.Name
+	gen, profiles, app := v.gen, a.profileNames(), a.appKeyOf(a.svc.target)
 	return a, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), acrossTimeout)
 		defer cancel()

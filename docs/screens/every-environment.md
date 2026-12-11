@@ -64,13 +64,15 @@ out.
 ### Which services are columns
 
 Binnacle reads the services of **every profile** in the picker, five at a time, and keeps the ones
-that are the same app as the service you opened: the same name, or the same name once environment
-words like `dev`, `staging`, or `prod` are left out. So `storefront-api`,
-`storefront-staging-api`, and `storefront-prod-api` are one app.
+that are the same app as the service you opened: the same **product and part**, sorted the way
+Home sorts them, from your [config file](../config.md), tags, and names (see
+[How services are sorted](groups.md)). So `storefront-api`, `storefront-staging-api`, and
+`storefront-prod-api` are one app, part `api` of product `storefront`. With `live` set as an
+environment in your config, so is `storefront-live-api`.
 
 Columns follow the picker's order of profiles, and within one profile, dev first. Each column's
-title is as short as tells them apart: the environment in the service's name (`staging`), else
-the profile (`acme-dev`), else both.
+title is as short as tells them apart: the environment the service itself states, by its name, a
+tag, or a config rule (`staging`), else the profile (`acme-dev`), else both.
 
 Under the header, a grey line names the profiles with no column, and why: `not in acme-x` when it
 has no such service, or `could not read acme-x (...)` when reading it failed, like an expired
@@ -135,11 +137,9 @@ and this list together.
 
 ### Why is a service missing from the columns?
 
-Its name does not match once environment words are left out, like `shop-api` next to
-`storefront-api`. Binnacle goes by the service's name here, not by its product, and only knows the
-usual environment words (`prod`, `staging`, `dev`, and so on): your own words from the
-[config file](../config.md), like `live`, are not used here yet. Use `d` to compare any two
-services.
+It was sorted into another product or part. `shop-api` next to `storefront-api` are two products
+unless your [config file](../config.md) says `shop` means `storefront`. `:groups` shows how each
+service was sorted. Use `d` to compare any two services.
 
 ### Why does a column say `secret` and not a letter?
 

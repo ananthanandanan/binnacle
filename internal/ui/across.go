@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ananthanandanan/binnacle/internal/awsid"
+	"github.com/ananthanandanan/binnacle/internal/groups"
 	"github.com/ananthanandanan/binnacle/internal/inventory"
 	"github.com/ananthanandanan/binnacle/internal/secrets"
 	"github.com/ananthanandanan/binnacle/internal/settings"
@@ -48,7 +50,55 @@ type acrossCol struct {
 	profile string
 	service inventory.Service
 	detail  inventory.Detail
-	label   string // the column title
+	env     groups.Env // its environment, sorted the way Home sorts
+	envFrom string     // where env came from, like "name" or "profile"
+	label   string     // the column title
+}
+
+// appKey is what makes services in other profiles the same app as the
+// open one: the same product and part, sorted the way Home sorts them, so
+// the config file's words and products count. With no product, only the
+// same name matches.
+type appKey struct {
+	name, product, part string
+	cfg                 groups.Config
+}
+
+// appKeyOf is the app the service s belongs to.
+func (a App) appKeyOf(s inventory.Service) appKey {
+	p := a.sorter().PlaceItem(itemOf(s))
+	return appKey{name: s.Name, product: p.Product, part: p.Part, cfg: a.cfg}
+}
+
+// matches returns the services in snap, read with profile, that are this
+// app, each with where it was placed, dev first.
+func (k appKey) matches(profile string, snap inventory.Snapshot) ([]inventory.Service, []groups.Place) {
+	items := make([]groups.Item, len(snap.Services))
+	for i, s := range snap.Services {
+		items[i] = itemOf(s)
+	}
+	srt := groups.New(k.cfg, profile).With(items...)
+	type match struct {
+		s inventory.Service
+		p groups.Place
+	}
+	var found []match
+	for _, s := range snap.Services {
+		p := srt.PlaceItem(itemOf(s))
+		same := strings.EqualFold(s.Name, k.name)
+		if k.product != "" {
+			same = same || (p.Product == k.product && p.Part == k.part)
+		}
+		if same {
+			found = append(found, match{s, p})
+		}
+	}
+	slices.SortStableFunc(found, func(x, y match) int { return srt.Rank(x.p.Env) - srt.Rank(y.p.Env) })
+	services, places := make([]inventory.Service, len(found)), make([]groups.Place, len(found))
+	for i, m := range found {
+		services[i], places[i] = m.s, m.p
+	}
+	return services, places
 }
 
 // acrossMsg is the app as found in every profile.
@@ -72,7 +122,7 @@ type acrossSecretsMsg struct {
 func (a App) openAcross(fresh bool) (App, tea.Cmd) {
 	a.screen = screenAcross
 	gen := a.across.gen + 1
-	app := a.svc.target.Name
+	app, key := a.svc.target.Name, a.appKeyOf(a.svc.target)
 	a.across = acrossView{gen: gen, loading: true, app: app, hideSame: true}
 	list, describe, profiles := a.pin().list(a.home.list), a.pin().describe(a.svc.describe), a.profileNames()
 	return a, func() tea.Msg {
@@ -81,7 +131,7 @@ func (a App) openAcross(fresh bool) (App, tea.Cmd) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), acrossTimeout)
 		defer cancel()
-		cols, skipped, missing := findEverywhere(cacheContext(ctx, fresh), profiles, app, list, describe)
+		cols, skipped, missing := findEverywhere(cacheContext(ctx, fresh), profiles, key, list, describe)
 		return acrossMsg{gen: gen, cols: cols, skipped: skipped, missing: missing}
 	}
 }
@@ -92,7 +142,7 @@ var errNoAWS = errors.New("reading services is turned off")
 // findEverywhere reads every profile's services, at most 5 profiles at a
 // time, and describes each service of the app. Columns keep the profiles'
 // order, and within a profile go dev first.
-func findEverywhere(ctx context.Context, profiles []string, app string,
+func findEverywhere(ctx context.Context, profiles []string, app appKey,
 	list inventory.ListFunc, describe inventory.DetailFunc) (cols []acrossCol, skipped, missing []string) {
 	type found struct {
 		cols    []acrossCol
@@ -111,15 +161,15 @@ func findEverywhere(ctx context.Context, profiles []string, app string,
 				per[i].skipped = append(per[i].skipped, p+" ("+shortError(err)+")")
 				return
 			}
-			matches := inventory.FindApp(snap, app)
+			matches, places := app.matches(p, snap)
 			per[i].none = len(matches) == 0
-			for _, s := range matches {
+			for j, s := range matches {
 				d, err := describe(ctx, p, s)
 				if err != nil {
 					per[i].skipped = append(per[i].skipped, p+" "+s.Name+" ("+shortError(err)+")")
 					continue
 				}
-				per[i].cols = append(per[i].cols, acrossCol{profile: p, service: s, detail: d})
+				per[i].cols = append(per[i].cols, acrossCol{profile: p, service: s, detail: d, env: places[j].Env, envFrom: places[j].EnvFrom})
 			}
 		})
 	}
@@ -145,19 +195,28 @@ func shortError(err error) string {
 	return line
 }
 
-// labelColumns names each column as briefly as tells them apart: the
-// environment in the service's name ("staging"), else the profile, else
-// both.
+// labelColumns names each column as briefly as tells them apart: its
+// environment ("staging"), else the profile, else both. Only an
+// environment the service itself states, by its name, a tag, or a config
+// rule, names a column: one from the cluster, the profile, or a guess is
+// left to the profile's name, which says which profile too.
 func labelColumns(cols []acrossCol) {
+	envOf := func(c acrossCol) string {
+		for _, own := range []string{"name", "tag ", "config"} {
+			if strings.HasPrefix(c.envFrom, own) && !strings.HasPrefix(c.envFrom, "config unmarked") {
+				return c.env.Name
+			}
+		}
+		return ""
+	}
 	envs, profs := map[string]int{}, map[string]int{}
 	for _, c := range cols {
-		_, env := inventory.AppName(c.service.Name)
-		envs[env]++
+		envs[envOf(c)]++
 		profs[c.profile]++
 	}
 	for i := range cols {
 		c := &cols[i]
-		_, env := inventory.AppName(c.service.Name)
+		env := envOf(*c)
 		switch {
 		case env != "" && envs[env] == 1:
 			c.label = env
