@@ -157,7 +157,7 @@ Secrets are read only when you press v and then y. Each secret is read once, tur
 | `?` | show or hide this help |
 | `q` | quit |
 
-One column per service of this app, in every profile: the same name, or the same name without words like dev, staging, or prod. Equal values share a letter (A, B, …); a letter that differs from most is colored. Secrets show as "secret" until v reads them, after you say y.
+One column per service of this app, in every profile: the same product and part, sorted as on Home (see :groups). Equal values share a letter (A, B, …); a letter that differs from most is colored. Secrets show as "secret" until v reads them, after you say y.
 
 ## Stacks, databases, and secrets
 
