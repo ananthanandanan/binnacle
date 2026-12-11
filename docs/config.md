@@ -34,8 +34,21 @@ It reads these, in this order, and uses the first that says something:
 | 1 | Your config file | `words: [live]` |
 | 2 | AWS tags | `Environment=production`, `Application=storefront`, `Component=api` |
 | 3 | Words in the name | `storefront-prod-api` |
-| 4 | The ECS cluster's name | `storefront-api` in cluster `shop-production` |
-| 5 | The profile's name | `acme-staging` |
+| 4 | The ECS cluster's name | `storefront-api` runs in cluster `shop-production` |
+| 5 | The profile's name | `storefront-api` is read with profile `acme-staging` |
+
+Rows 4 and 5 only give the **environment**, never the product. They are for names that say
+nothing about where they run:
+
+- **4, the cluster.** The service is `storefront-api`: no `prod` or `staging` in its name, and no
+  tags. It runs in the ECS cluster `shop-production`, and that name says production, so the
+  service is in production. Teams with one cluster per environment get this for free. App
+  Runner services have no cluster, so this row never applies to them.
+- **5, the profile.** Still nothing? Then the profile you picked decides. With one AWS account per
+  environment, the profile is often named after it: everything read with `acme-staging` that
+  says nothing else is in staging. A name like `acme-main` has no environment word, so this
+  row says nothing for it. To set it anyway, list the profile under `environments:` in your config
+  (see [the keys](#the-keys)).
 
 When none of these says anything, two defaults follow:
 
@@ -185,7 +198,8 @@ unmarked: production
 
 ### 4. Environments are in tags, not names
 
-Tag each service, as AWS's tagging guide suggests:
+Your names say nothing about where things run, like `ledger-worker` in every account. Tag each
+service instead, as AWS's tagging guide suggests:
 
 ```
 Environment = production
@@ -193,7 +207,18 @@ Application = ledger
 Component   = worker
 ```
 
-No config file needed. If your team uses other tag keys, add them:
+No config file needed. Binnacle reads the tags AWS returns with each service and database:
+
+- `Environment` gives the environment. Its value is read like a word in a name: `production`,
+  `prod`, and `prd` are production; `staging`, `stage`, and `stg` are staging, and so on. A
+  value it does not know, like `perf`, becomes an environment of its own, with a grey `PERF`
+  badge.
+- `Application` gives the product, and `Component` the part (`api`, `worker`). Without them, both
+  come from the name as usual.
+- A tag wins over the name. The one exception: if the name says production, it is production
+  whatever the tag says (see [Production always wins](#how-binnacle-sorts-with-no-config)).
+
+If your team uses its own tag keys, name them, and Binnacle reads them before the usual ones:
 
 ```yaml
 tags:
@@ -201,18 +226,49 @@ tags:
   product: [service-group]
 ```
 
+With this, a service tagged `deploy-env = staging` and `service-group = ledger` is ledger in
+staging. The usual keys (`Environment`, `Env`, `Stage`, and so on) still work too.
+
 ### 5. Your own word for production
 
-Services named `storefront-live-api`:
+**The problem.** Binnacle knows the usual environment words: `prod`, `production`, `staging`,
+`dev`, and a few more (see [the list](#environment-words-it-knows)). Say your team calls
+production `live`, so services are named like `storefront-live-api`. Binnacle does not know
+`live`: it takes it as part of the product's name (`storefront-live`) and cannot tell the service
+is in production. So there is no red badge, which is the dangerous mistake.
+
+**The fix:**
 
 ```yaml
 environments:
-  - name: staging
-  - name: live
-    production: true
+  - name: staging          # ① only for the order
+  - name: live             # ② "live" is an environment
+    production: true       # ③ and it is production
 ```
 
-`live` now shows as a red LIVE badge. The badges show in the order of this list.
+- **②** `live` is now an environment word, in names and in tag values. `storefront-live-api`
+  reads as product **storefront**, part **api**, environment **live**.
+- **③** `live` counts as production: a red `LIVE` badge, red rows on Who changed what, and the
+  production checks on Risks (like a production database in only one zone). Without this line,
+  `live` is an ordinary environment with a blue badge, and is not treated as production.
+- **①** Binnacle knows `staging` already. It is listed only so the STAGING badge and grid column
+  come **before** LIVE: this list sets the order, left to right.
+
+**The other way.** If you don't want a new environment called LIVE, make `live` another word for
+production:
+
+```yaml
+environments:
+  - name: production
+    words: [live]          # "live" means production too
+```
+
+Now `storefront-live-api` shows under the usual red **PRODUCTION** badge.
+
+**Which to pick:**
+
+- the first, if your team wants to see **LIVE** on screen;
+- the second, if you only want `live` treated as production, and shown as **PRODUCTION**.
 
 ### 6. A product with several names
 
