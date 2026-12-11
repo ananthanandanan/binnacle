@@ -69,7 +69,7 @@ func TestNoStripAlone(t *testing.T) {
 	// a database address from a secret nothing links), so ] can move
 	// there. The database only named like it is named in db?'s details.
 	a := openNamed(t, demoHomeOf(t, "acme-main"), "reports")
-	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "reports · NO ENVIRONMENT ›[reports] db?  [ ] move") {
+	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "reports · NO ENV ›[reports] db?  [ ] move") {
 		t.Errorf("the line should show db?:\n%s", view)
 	}
 	a, _ = press(t, a, runes("]"))

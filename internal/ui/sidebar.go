@@ -611,7 +611,7 @@ func (a App) openSide() (App, tea.Cmd) {
 		if a.res.only == nil {
 			a.res.only = []inventory.Service{}
 		}
-		a.res.scope = "read by " + product + " in " + strings.ToLower(envName(it.env))
+		a.res.scope = "read by " + product + " in " + envWords(it.env)
 	}
 	return a, cmd
 }
@@ -904,12 +904,22 @@ func (a App) findStack(name string) (inventory.Stack, bool) {
 	return inventory.Stack{}, false
 }
 
-// envName is an environment for a heading, or "NO ENVIRONMENT".
+// envName is an environment for a heading, or "NO ENV": the one way the
+// screens say it (the top bar's badge is "?").
 func envName(e groups.Env) string {
 	if e.Name == "" {
-		return "NO ENVIRONMENT"
+		return "NO ENV"
 	}
 	return e.Label()
+}
+
+// envWords is an environment in a sentence: "staging", or "no
+// environment".
+func envWords(e groups.Env) string {
+	if e.Name == "" {
+		return "no environment"
+	}
+	return strings.ToLower(e.Label())
 }
 
 // sideColumn is the product as a column of lines, sideWidth wide.
@@ -1057,7 +1067,7 @@ func (a App) stackMark(status string) string {
 	case inventory.HealthOK:
 		return a.colored("●", colorGood)
 	case inventory.HealthWorking:
-		return a.colored("◐", colorInfo)
+		return a.colored("◐", colorWarn)
 	case inventory.HealthWarn:
 		return a.colored("▲", colorWarn)
 	default:

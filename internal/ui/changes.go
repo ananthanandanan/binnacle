@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -316,8 +317,10 @@ func (a App) resourceText(e changes.Event) string {
 	return name
 }
 
-// actionText is an event's action: red in production, and marked when the
-// call failed.
+// actionText is an event's action: marked red with ✘ when the call
+// failed, else red when prod: in production on a profile that also holds
+// other environments. On a profile that is all production the title says
+// so, and plain actions let the failed ones stand out.
 func (a App) actionText(e changes.Event, prod bool) string {
 	text := e.Action
 	switch {
@@ -340,6 +343,8 @@ func (a App) changesBody() string {
 	}
 	if prod {
 		title += " · " + a.colored("production", colorBad)
+	} else if slices.ContainsFunc(v.events, a.eventProd) {
+		title += hintStyle.Render(" · ") + a.colored("red", colorBad) + hintStyle.Render(": production")
 	}
 	switch {
 	case v.loading:
@@ -388,10 +393,11 @@ func (a App) changesBody() string {
 	if v.note != "" {
 		below = append(below, "", ansi.Wordwrap(v.note, width, ""))
 	}
-	keys := "enter full event · / filter · c copy command · r refresh · esc back · ? help · q quit"
+	keys := "enter full event · n more · / filter · c copy command · r refresh · esc back · ? help · q quit"
 	for _, k := range []string{keys,
-		"enter event · / filter · c copy · r refresh · esc back · ? help · q quit",
-		"enter event · / filter · c copy · esc back · ? help",
+		"enter event · n more · / filter · c copy · r refresh · esc back · ? help · q quit",
+		"enter event · n more · / filter · c copy · esc back · ? help",
+		"enter event · n more · / filter · esc back · ? help",
 	} {
 		keys = k
 		if ansi.StringWidth(k) <= width {
@@ -408,7 +414,7 @@ func (a App) changesBody() string {
 	var rows [][]string
 	for _, i := range vis {
 		e := v.events[i]
-		rows = append(rows, []string{short(v.at, e.At), whoText(e), a.actionText(e, prod || a.eventProd(e)), a.resourceText(e)})
+		rows = append(rows, []string{short(v.at, e.At), whoText(e), a.actionText(e, !prod && a.eventProd(e)), a.resourceText(e)})
 	}
 
 	var b strings.Builder

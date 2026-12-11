@@ -417,7 +417,7 @@ func (a App) updateDiff(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			break
 		}
 		cmds := a.diffCommands()
-		d.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
+		d.note = copiedNote(len(cmds))
 		return a, tea.SetClipboard(strings.Join(cmds, "\n"))
 	case "up", "k":
 		d.at = max(0, d.at-1)

@@ -234,7 +234,7 @@ func (a App) updateGrid(msg tea.KeyPressMsg) (App, tea.Cmd, bool) {
 		product, e := g.products[v.row], g.envs[v.col]
 		c := g.cells[product][e]
 		if c == nil || len(c.services) == 0 {
-			a.home.note = "No " + product + " service in " + strings.ToLower(envName(e)) + ". ←→ pick another environment."
+			a.home.note = "No " + product + " service in " + envWords(e) + ". ←→ pick another environment."
 			return a, nil, true
 		}
 		app, cmd := a.openService(c.services[0], false)
@@ -389,10 +389,7 @@ func (a App) gridTable(g gridData, width int) (out string, all bool) {
 
 // gridEnvName is an environment for the grid's header.
 func gridEnvName(e groups.Env) string {
-	if e.Name == "" {
-		return "NO ENV"
-	}
-	return e.Label()
+	return envName(e)
 }
 
 // cellText is one cell: its parts with their state, and its newest

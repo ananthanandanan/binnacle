@@ -281,7 +281,7 @@ func (a App) updateRisks(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		v.note = "No service on Home runs it, so there is nothing to open."
 	case "c":
 		cmds := a.risksCommands()
-		v.note = fmt.Sprintf("Copied %s. Some terminals block this; then select them instead.", count(len(cmds), "command"))
+		v.note = copiedNote(len(cmds))
 		return a, tea.SetClipboard(strings.Join(cmds, "\n"))
 	}
 	return a, nil

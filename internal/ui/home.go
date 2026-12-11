@@ -368,7 +368,7 @@ func (a App) stateMark(s inventory.State) string {
 	case inventory.StateDegraded:
 		return a.colored("▲", colorWarn)
 	case inventory.StateFailed:
-		return a.colored("✖", colorBad)
+		return a.colored("✘", colorBad)
 	case inventory.StatePaused:
 		return a.colored("○", colorInfo)
 	}

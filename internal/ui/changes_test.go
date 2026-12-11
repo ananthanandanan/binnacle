@@ -96,14 +96,31 @@ func TestChangesEventHidesValues(t *testing.T) {
 	}
 }
 
+// Red means production only where it tells something: on a profile that
+// is all production the title says so and actions stay plain, so a
+// failed one (red ✘) stands out. On a mixed profile, production's are red.
 func TestChangesProductionIsRed(t *testing.T) {
 	a := openChangesList(t, "acme-prod")
 	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "Who changed what · production") {
 		t.Errorf("prod should say production:\n%s", view)
 	}
-	red := a.colored("UpdateService", colorBad)
-	if !strings.Contains(a.View().Content, red) {
-		t.Error("in production the actions should be red")
+	if strings.Contains(a.View().Content, a.colored("UpdateService", colorBad)) {
+		t.Error("on an all-production profile, plain actions should not be red")
+	}
+
+	a = typePalette(t, demoHomeOf(t, "acme-main"), "changes")
+	view := a.View().Content
+	if !strings.Contains(ansi.Strip(view), "red: production") {
+		t.Errorf("a mixed profile should say what red means:\n%s", ansi.Strip(view))
+	}
+	red := false
+	for _, e := range a.chg.events {
+		if e.Error == "" && a.eventProd(e) && strings.Contains(view, a.colored(e.Action, colorBad)) {
+			red = true
+		}
+	}
+	if !red {
+		t.Errorf("on a mixed profile, production's actions should be red")
 	}
 }
 

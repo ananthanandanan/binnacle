@@ -137,7 +137,7 @@ func (a App) updateWatch(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			break
 		}
 		cmds := inventory.RolloutCommands(a.watchRollout(), a.profile.Name, a.cliRegion(a.profile.Name))
-		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
+		v.note = copiedNote(len(cmds))
 		return a, tea.SetClipboard(strings.Join(cmds, "\n"))
 	case "up", "k":
 		v.offset = max(0, v.offset-1)
@@ -178,7 +178,7 @@ func (a App) stepMark(s inventory.StepState) string {
 	case inventory.StepWorking:
 		return a.colored("◐", colorWarn)
 	case inventory.StepFailed:
-		return a.colored("✖", colorBad)
+		return a.colored("✘", colorBad)
 	case inventory.StepSkipped:
 		return a.colored("–", colorInfo)
 	}

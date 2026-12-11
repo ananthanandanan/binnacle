@@ -258,10 +258,7 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return a.openChanges(v.target.Name)
 	case "c":
 		cmds := a.commands()
-		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
-		if len(cmds) == 1 {
-			v.note = "Copied the command. Some terminals block this; then select it instead."
-		}
+		v.note = copiedNote(len(cmds))
 		return a, tea.SetClipboard(strings.Join(cmds, "\n"))
 	case "[":
 		return a.moveSide(-1)
@@ -603,7 +600,7 @@ func (a App) rolloutMark(r string) string {
 	case "IN_PROGRESS":
 		return a.colored("◐", colorWarn)
 	case "FAILED":
-		return a.colored("✖", colorBad)
+		return a.colored("✘", colorBad)
 	}
 	return a.colored("○", colorInfo)
 }
@@ -712,7 +709,7 @@ func (a App) serviceLinks(width int) []string {
 		out = append(out, wrap("Why: "+v.stack.Reason, width, "            ", hintStyle)...)
 	}
 	out = append(out, rows[1])
-	return append(out, hintStyle.Render("  : stacks, : databases, and : secrets list them all."))
+	return append(out, hintStyle.Render("  :stacks, :databases, and :secrets list them all."))
 }
 
 // oneLine is an error's text on one line.

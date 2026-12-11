@@ -127,6 +127,7 @@ type App struct {
 	// readSecret reads a secret for the Wiring check (v on the diff).
 	readSecret secrets.ReadFunc
 	help       bool        // showing the keys for the current screen
+	marks      bool        // in help: showing what the marks mean
 	pal        paletteView // the : command palette
 }
 

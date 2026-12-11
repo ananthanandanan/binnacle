@@ -225,6 +225,14 @@ func (v resourcesView) visible() []int {
 	return out
 }
 
+// copiedNote is the note after c copies n commands.
+func copiedNote(n int) string {
+	if n == 1 {
+		return "Copied the command. Some terminals block this; then select it instead."
+	}
+	return fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", n)
+}
+
 // leaveResources is esc: back to the screen the list was opened on, and
 // the list before it, if any, put back as it was.
 func (a App) leaveResources() App {
@@ -323,10 +331,7 @@ func (a App) updateResources(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return a.openService(users[0], false)
 	case "c":
 		cmds := a.resourceCommands()
-		v.note = fmt.Sprintf("Copied %d commands. Some terminals block this; then select them instead.", len(cmds))
-		if len(cmds) == 1 {
-			v.note = "Copied the command. Some terminals block this; then select it instead."
-		}
+		v.note = copiedNote(len(cmds))
 		return a, tea.SetClipboard(strings.Join(cmds, "\n"))
 	}
 	return a, nil
@@ -484,7 +489,7 @@ func (a App) resourcesBody() string {
 			if used == "" {
 				used = hintStyle.Render("none here")
 			}
-			rows = append(rows, []string{s.Name, shortStore(s), short(v.at, s.Changed), used})
+			rows = append(rows, []string{s.Name, shortStore(s), ago(v.at, s.Changed), used})
 		}
 	}
 

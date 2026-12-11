@@ -109,10 +109,11 @@ var helpFor = map[screen][]helpKey{
 		{"q", "quit"},
 	},
 	screenRisks: {
-		{"tab", "switch between risks and cost"},
+		{"tab  shift+tab", "switch between risks and cost"},
 		{"↑ ↓  k j", "move between risks, or scroll the cost"},
-		{"enter", "open the service a risk is about, or its list"},
+		{"enter", "open the service a risk is about, or its list; on Cost, read cost"},
 		{"$", "read cost: one ce:GetCostAndUsage call, billed $0.01 (asks first)"},
+		{"y  n", "while it asks: read cost, or don't"},
 		{"c", "copy the AWS CLI commands behind this tab"},
 		{"r", "look for risks again"},
 		{"esc", "back to where you opened it"},
@@ -200,15 +201,62 @@ func (a App) canHelp() bool {
 func (a App) updateHelp(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "?":
-		a.help = !a.help
+		a.help, a.marks = !a.help, false
+	case "m":
+		a.marks = !a.marks
 	case "esc", "q":
+		if a.marks { // back to the keys
+			a.marks = false
+			break
+		}
 		a.help = false
 	}
 	return a, nil
 }
 
+// marksBody is the legend: what each mark and colour means, on every
+// screen. m in help shows it.
+func (a App) marksBody() string {
+	width := max(a.width, 20) - 4 // 4 is the body padding
+	type mark struct{ mark, means string }
+	rows := []mark{
+		{a.colored("●", colorGood), "running, healthy, or done"},
+		{a.colored("◐", colorWarn), "in progress: a deploy, a rollout step, a health check"},
+		{a.colored("▲", colorWarn), "needs a look: degraded, a risk, a warning"},
+		{a.colored("✘", colorBad), "failed, or missing"},
+		{a.colored("○", colorInfo), "paused, or not started yet"},
+		{a.colored("✔", colorGood), "checked, and fine"},
+		{hintStyle.Render("–"), "none, or nothing to show"},
+		{a.colored("⚑", colorWarn), "a secret more than one service reads"},
+		{"db?", "a database address in a secret that nothing links"},
+		{hintStyle.Render("+2"), "two more of this kind, not named to save room"},
+		{"NO ENV  ?", "no environment: nothing says where it runs"},
+		{"◀ ▶ ≠ !", "diff: left only, right only, different, same secret"},
+	}
+	lines := []string{boldStyle.Render("What the marks mean"), ""}
+	for _, r := range rows {
+		pad := strings.Repeat(" ", max(1, 11-ansi.StringWidth(r.mark)))
+		lines = append(lines, r.mark+pad+r.means)
+	}
+	lines = append(lines, "")
+	colours := a.colored("red", colorBad) + " production, or failed (✘) · " + a.colored("amber", colorWarn) +
+		" take care · " + a.colored("green", colorGood) + " fine"
+	lines = append(lines, colours, "", hintStyle.Render("m or esc back to the keys · ? close this help"))
+	var b strings.Builder
+	for i, l := range lines {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString(ansi.Truncate(l, width, "…"))
+	}
+	return b.String()
+}
+
 // helpBody is the help for the current screen, below the top bar.
 func (a App) helpBody() string {
+	if a.marks {
+		return a.marksBody()
+	}
 	width := max(a.width, 20) - 4 // 4 is the body padding
 	keys := helpFor[a.screen]
 	keyWidth := 0
@@ -229,7 +277,7 @@ func (a App) helpBody() string {
 			lines = append(lines, hintStyle.Render(l))
 		}
 	}
-	lines = append(lines, "", hintStyle.Render("esc or ? close this help · : jump to a service, profile or region"))
+	lines = append(lines, "", hintStyle.Render("m what the marks mean · esc or ? close · : jump to a service, profile or region"))
 
 	var b strings.Builder
 	for i, l := range lines {

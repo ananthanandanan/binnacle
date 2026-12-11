@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ananthanandanan/binnacle/internal/awsid"
 	"github.com/ananthanandanan/binnacle/internal/cache"
@@ -123,5 +124,31 @@ func TestCacheAndRefresh(t *testing.T) {
 	}
 	if a.screen != screenHome || !strings.Contains(a.View().Content, "storefront-api") {
 		t.Errorf("Home did not come back:\n%s", a.View().Content)
+	}
+}
+
+// m in help shows what every mark means; m or esc goes back to the keys.
+func TestHelpMarks(t *testing.T) {
+	for _, s := range []App{demoHome(t, "acme-dev"), demoService(t, "acme-dev", "storefront-api")} {
+		a, _ := press(t, s, runes("?"))
+		if view := ansi.Strip(a.View().Content); !strings.Contains(view, "m what the marks mean") || strings.Contains(view, "region…") {
+			t.Errorf("help should offer m, untruncated:\n%s", view)
+		}
+		a, _ = press(t, a, runes("m"))
+		view := ansi.Strip(a.View().Content)
+		for _, want := range []string{"What the marks mean", "◐", "in progress", "✘", "failed, or missing", "db?", "NO ENV", "red production, or failed (✘)"} {
+			if !strings.Contains(view, want) {
+				t.Errorf("the legend should show %q:\n%s", want, view)
+			}
+		}
+		checkFits(t, "marks", a.View().Content)
+		a, _ = press(t, a, esc)
+		if !a.help || a.marks {
+			t.Error("esc should go back to the keys")
+		}
+		a, _ = press(t, a, esc)
+		if a.help {
+			t.Error("esc again should close help")
+		}
 	}
 }

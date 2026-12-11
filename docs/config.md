@@ -126,7 +126,7 @@ buckets: false       # don't list S3 buckets, a call S3 bills (on when left out)
 `guess` is on when left out. When a product has a name with `staging` (or `dev`) in it, and
 another plain name like `ledger-web`, Binnacle guesses the plain one is production: many teams
 name it that way, and guessing production is the safe mistake. If your plain names are dev or
-sandbox copies, set `guess: false`. Those then show under NO ENVIRONMENT, unless a tag, a word in
+sandbox copies, set `guess: false`. Those then show under NO ENV, unless a tag, a word in
 the name, the profile, or `unmarked` places them. `unmarked` comes before the guess, so with
 `unmarked` set the guess never runs anyway.
 
