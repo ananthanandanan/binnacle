@@ -553,7 +553,12 @@ func (a App) moveSide(step int) (App, tea.Cmd) {
 	case it.current:
 		a.svc.sideMoved = false
 	case it.svc != nil:
-		return a.openService(*it.svc, false)
+		// Moving through the column is not going somewhere new: the
+		// service it opens takes this one's place, and its way back.
+		from, prev := a.svc.from, a.svc.prev
+		a, cmd := a.openService(*it.svc, false)
+		a.svc.from, a.svc.prev = from, prev
+		return a, cmd
 	default:
 		a.svc.sideAt, a.svc.sideMoved, a.svc.offset = next, true, 0
 	}
@@ -591,7 +596,7 @@ func (a App) openSide() (App, tea.Cmd) {
 	kind := map[int]resKind{rowDB: resDatabases, rowStack: resStacks, rowSecrets: resSecrets}[it.order]
 	product, _, _ := a.productParts()
 	a, cmd := a.openResources(kind)
-	a.res.back, a.res.pick = true, it.name
+	a.res.pick = it.name
 	if kind == resSecrets {
 		a.res.only = it.users
 		if a.res.only == nil {

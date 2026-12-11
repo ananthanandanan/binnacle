@@ -51,6 +51,16 @@ var (
 // is in.
 const lookupTimeout = 15 * time.Second
 
+// backTo is where esc goes from a screen opened on screen s: back to s
+// when s keeps its state while away, else Home.
+func backTo(s screen) screen {
+	switch s {
+	case screenService, screenResources, screenRisks, screenGroups, screenChanges:
+		return s
+	}
+	return screenHome
+}
+
 // LookupFunc finds the account for a profile. The real one is awsid.Lookup;
 // tests use a fake so they make no AWS calls.
 type LookupFunc func(ctx context.Context, profile string) (awsid.Identity, error)

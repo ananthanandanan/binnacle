@@ -41,6 +41,7 @@ const (
 // risksView is the Risks and cost screen: risks on one tab, cost on the
 // other.
 type risksView struct {
+	from     screen // where esc goes: the screen it was opened on
 	gen      int
 	tab      int
 	loading  bool
@@ -87,8 +88,12 @@ type costMsg struct {
 // openRisks shows the screen on tab and reads the risks. Cost is not read:
 // it waits for $ and a yes.
 func (a App) openRisks(tab int) (App, tea.Cmd) {
+	from := backTo(a.screen)
+	if a.screen == screenRisks {
+		from = a.rk.from // r: the same way back
+	}
 	a.screen = screenRisks
-	a.rk = risksView{gen: a.rk.gen + 1, tab: tab, loading: true}
+	a.rk = risksView{from: from, gen: a.rk.gen + 1, tab: tab, loading: true}
 	gen, profile, pin, rf, scans := a.rk.gen, a.profile.Name, a.pin(), a.rf, a.readScans
 	in := risks.Input{Account: a.ident.id.Account, Services: a.home.snap.Services, Wiring: a.wiring()}
 	srt := a.sorter()
@@ -217,7 +222,7 @@ func (a App) updateRisks(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "q":
 		return a, tea.Quit
 	case "esc":
-		a.screen = screenHome
+		a.screen = v.from
 		a.rk.gen++
 	case "tab", "shift+tab":
 		v.tab = 1 - v.tab
@@ -267,11 +272,11 @@ func (a App) updateRisks(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				return a.openService(s, false)
 			}
 		}
-		switch r.Kind {
-		case "database":
-			return a.openResources(resDatabases)
-		case "stack":
-			return a.openResources(resStacks)
+		kind, ok := map[string]resKind{"database": resDatabases, "stack": resStacks}[r.Kind]
+		if ok {
+			a, cmd := a.openResources(kind)
+			a.res.pick = r.What // the list opens on it
+			return a, cmd
 		}
 		v.note = "No service on Home runs it, so there is nothing to open."
 	case "c":

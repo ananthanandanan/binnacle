@@ -18,6 +18,8 @@ import (
 
 // serviceView is the Service screen: one service in full.
 type serviceView struct {
+	from     screen       // where esc goes: the screen it was opened on
+	prev     *serviceView // the service open before this one, as it was; put back on esc
 	describe inventory.DetailFunc
 	target   inventory.Service // the service picked on Home
 	loading  bool
@@ -85,8 +87,18 @@ func (a App) WithDetail(f inventory.DetailFunc) App {
 // openService shows the Service screen for s and starts reading it. fresh
 // skips answers kept in the cache, for the r (refresh) key.
 func (a App) openService(s inventory.Service, fresh bool) (App, tea.Cmd) {
+	from, prev := backTo(a.screen), (*serviceView)(nil)
+	switch {
+	case a.screen == screenService && sameService(a.svc.target, s):
+		from, prev = a.svc.from, a.svc.prev // r: read it again, same way back
+	case a.svc.target.Name != "":
+		// Another service is still open (maybe under a list or Risks):
+		// keep it, so going back finds it as it was.
+		old := a.svc
+		prev = &old
+	}
 	a.screen = screenService
-	a.svc = serviceView{describe: a.svc.describe, target: s, loading: true, stackLoading: a.rf.stackOf != nil}
+	a.svc = serviceView{from: from, prev: prev, describe: a.svc.describe, target: s, loading: true, stackLoading: a.rf.stackOf != nil}
 	a, side := a.sideCmd(fresh)
 	a, made := a.madeCmd()
 	return a, tea.Batch(a.detailCmd(fresh), a.stackCmd(), side, made)
@@ -182,8 +194,12 @@ func (a App) updateService(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "q":
 		return a, tea.Quit
 	case "esc":
-		a.screen = screenHome
-		a.svc = serviceView{describe: a.svc.describe}
+		a.screen = v.from
+		if v.prev != nil {
+			a.svc = *v.prev // the service before this one, as it was
+		} else {
+			a.svc = serviceView{describe: a.svc.describe}
+		}
 	case "r":
 		if !v.loading {
 			return a.openService(v.target, true)

@@ -94,7 +94,8 @@ type resourcesView struct {
 	pick  string              // the row to select once the list is read
 	only  []inventory.Service // for secrets: show only those these services read
 	scope string              // says what only shows, like "read by storefront in staging"
-	back  bool                // esc goes back to the Service screen
+	from  screen              // where esc goes: the screen it was opened on
+	prev  *resourcesView      // the list open before this one, as it was; put back on esc
 }
 
 // resourcesMsg is the answer to reading a list.
@@ -110,8 +111,17 @@ type resourcesMsg struct {
 // openResources shows a list and reads it. Listing secrets is billed, so
 // for secrets it first asks, once for each profile and region.
 func (a App) openResources(kind resKind) (App, tea.Cmd) {
+	from, prev := backTo(a.screen), (*resourcesView)(nil)
+	switch {
+	case a.screen == screenResources:
+		from, prev = a.res.from, a.res.prev // r: the same way back
+	case a.res.from != 0 && !a.res.loading && !a.res.asking:
+		// A list is still open under this screen: keep it for going back.
+		old := a.res
+		prev = &old
+	}
 	a.screen = screenResources
-	a.res = resourcesView{kind: kind, gen: a.res.gen + 1, loading: true}
+	a.res = resourcesView{kind: kind, gen: a.res.gen + 1, loading: true, from: from, prev: prev}
 	if kind == resSecrets && !a.billedOK[a.billedKey()] && a.rf.secrets != nil {
 		a.res.loading, a.res.asking = false, true
 		return a, nil
@@ -215,6 +225,20 @@ func (v resourcesView) visible() []int {
 	return out
 }
 
+// leaveResources is esc: back to the screen the list was opened on, and
+// the list before it, if any, put back as it was.
+func (a App) leaveResources() App {
+	a.screen = a.res.from
+	gen := a.res.gen + 1 // drops answers still on the way
+	if a.res.prev != nil {
+		a.res = *a.res.prev
+	} else {
+		a.res = resourcesView{}
+	}
+	a.res.gen = gen
+	return a
+}
+
 // rows counts the rows shown.
 func (v resourcesView) rows() int { return len(v.visible()) }
 
@@ -233,11 +257,7 @@ func (a App) updateResources(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			v.asking, v.loading = false, true
 			return a, a.readResources()
 		case "n", "esc":
-			a.screen = screenHome
-			if v.back {
-				a.screen = screenService
-			}
-			a.res.gen++
+			a = a.leaveResources()
 		}
 		return a, nil
 	}
@@ -268,16 +288,12 @@ func (a App) updateResources(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			v.filter, v.cursor = "", 0
 			break
 		}
-		a.screen = screenHome
-		if v.back {
-			a.screen = screenService // the service is still open, as it was
-		}
-		a.res.gen++
+		a = a.leaveResources()
 	case "r":
 		if !v.loading {
 			old := *v
 			a, cmd := a.openResources(old.kind)
-			a.res.filter, a.res.only, a.res.scope, a.res.back = old.filter, old.only, old.scope, old.back
+			a.res.filter, a.res.only, a.res.scope = old.filter, old.only, old.scope
 			if rows := old.visible(); old.cursor < len(rows) {
 				a.res.pick = old.nameOf(rows[old.cursor])
 			}
