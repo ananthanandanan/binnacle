@@ -161,3 +161,13 @@ func TestColonInHelpOpensPalette(t *testing.T) {
 		t.Errorf(": in the help should close it and open the palette: help %v, palette %v", a.help, a.pal.open)
 	}
 }
+
+// The help names the screen's page on the docs site.
+func TestHelpLinksDocs(t *testing.T) {
+	a, _ := press(t, demoService(t, "acme-dev", "ledger-api"), runes("?"))
+	view := ansi.Strip(a.View().Content)
+	if !strings.Contains(view, "docs https://ananthanandanan.github.io/binnacle/screens/service/") {
+		t.Errorf("the help should link the Service page:\n%s", view)
+	}
+	checkFits(t, "service help", a.View().Content)
+}

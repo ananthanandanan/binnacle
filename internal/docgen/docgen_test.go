@@ -38,3 +38,15 @@ func TestFillKeys(t *testing.T) {
 		t.Error("an unknown screen title should be an error")
 	}
 }
+
+// Every docs page the help links to exists, so the link never 404s.
+func TestHelpLinksExist(t *testing.T) {
+	for _, s := range ui.DocScreens() {
+		if s.Page == "" {
+			continue
+		}
+		if _, err := os.Stat("../../docs/" + s.Page + ".md"); err != nil {
+			t.Errorf("%s links docs/%s.md, which does not exist", s.Title, s.Page)
+		}
+	}
+}

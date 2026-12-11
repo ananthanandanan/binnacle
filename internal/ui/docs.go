@@ -11,6 +11,7 @@ type DocKey struct{ Keys, Does string }
 // DocScreen is one screen's keys, as the help (?) shows them.
 type DocScreen struct {
 	Title string   // like "Home"
+	Page  string   // its page on the docs site, like "screens/home"; "" for none
 	Keys  []DocKey // in the help's order
 	Note  string   // the help's few words under the keys; may be ""
 }
@@ -22,21 +23,34 @@ type DocMark struct {
 
 // docOrder is the order screens appear in the docs, and their titles.
 var docOrder = []struct {
-	s     screen
-	title string
+	s           screen
+	title, page string
 }{
-	{screenHome, "Home"},
-	{screenService, "Service"},
-	{screenLogs, "Logs"},
-	{screenTasks, "Tasks"},
-	{screenWatch, "Deploy watch"},
-	{screenPick, "Settings diff: pick a service"},
-	{screenDiff, "Settings diff"},
-	{screenAcross, "Every environment"},
-	{screenResources, "Stacks, databases, and secrets"},
-	{screenChanges, "Who changed what"},
-	{screenRisks, "Risks and cost"},
-	{screenGroups, "How services are sorted"},
+	{screenHome, "Home", "screens/home"},
+	{screenService, "Service", "screens/service"},
+	{screenLogs, "Logs", "screens/logs"},
+	{screenTasks, "Tasks", "screens/tasks"},
+	{screenWatch, "Deploy watch", "screens/deploy-watch"},
+	{screenPick, "Settings diff: pick a service", "screens/settings-diff"},
+	{screenDiff, "Settings diff", "screens/settings-diff"},
+	{screenAcross, "Every environment", "screens/every-environment"},
+	{screenResources, "Stacks, databases, and secrets", "screens/lists"},
+	{screenChanges, "Who changed what", "screens/who-changed-what"},
+	{screenRisks, "Risks and cost", "screens/risks-and-cost"},
+	{screenGroups, "How services are sorted", "screens/groups"},
+}
+
+// docsSite is where the docs are published.
+const docsSite = "https://ananthanandanan.github.io/binnacle/"
+
+// docsLink is the docs page of screen s, for its help; "" when it has none.
+func docsLink(s screen) string {
+	for _, d := range docOrder {
+		if d.s == s {
+			return docsSite + d.page + "/"
+		}
+	}
+	return ""
 }
 
 // docExtra are the keys of screens whose help is not in helpFor: the
@@ -50,14 +64,14 @@ var docExtra = []DocScreen{
 		{"?", "more keys of the list"},
 		{"q", "quit"},
 	}},
-	{Title: "Palette (:)", Keys: []DocKey{
+	{Title: "Palette (:)", Page: "screens/palette-and-help", Keys: []DocKey{
 		{"text", "find a service, a list, profile NAME, or region NAME"},
 		{"↑ ↓", "move"},
 		{"tab", "fill in the picked line"},
 		{"enter", "go"},
 		{"esc", "close"},
 	}, Note: "Open it with : on any screen but the picker, when no filter is being typed."},
-	{Title: "Help (?)", Keys: []DocKey{
+	{Title: "Help (?)", Page: "screens/palette-and-help", Keys: []DocKey{
 		{"m", "what the marks mean; m again: back to the keys"},
 		{"esc  ?  q", "close the help"},
 		{":", "close the help and open the palette"},
@@ -73,7 +87,7 @@ func DocScreens() []DocScreen {
 		for _, k := range helpFor[d.s] {
 			keys = append(keys, DocKey{k.key, k.does})
 		}
-		out = append(out, DocScreen{Title: d.title, Keys: keys, Note: helpNotes[d.s]})
+		out = append(out, DocScreen{Title: d.title, Page: d.page, Keys: keys, Note: helpNotes[d.s]})
 	}
 	return append(out, docExtra[1:]...)
 }

@@ -245,6 +245,17 @@ func (a App) helpBody() string {
 		}
 	}
 	lines = append(lines, "", hintStyle.Render("m what the marks mean · esc or ? close · : jump to a service, profile or region"))
+	// The screen's docs page, when there is room: first the blank line
+	// before the footer gives way, then the link.
+	if link := docsLink(a.screen); link != "" {
+		room := a.height - 3 // the top bar, and the body's padding
+		if n := len(lines); n+1 > room && n >= 2 && lines[n-2] == "" {
+			lines = append(lines[:n-2], lines[n-1])
+		}
+		if len(lines)+1 <= room {
+			lines = append(lines, hintStyle.Render("docs "+link))
+		}
+	}
 
 	var b strings.Builder
 	for i, l := range lines {

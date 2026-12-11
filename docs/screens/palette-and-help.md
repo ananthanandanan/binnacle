@@ -61,6 +61,7 @@ The help on Home, and its marks legend after `m`:
   q             quit
   Answers from AWS are kept for 10s, so going back and forth is quick. r always asks AWS again.
   m what the marks mean · esc or ? close · : jump to a service, profile or region
+  docs https://ananthanandanan.github.io/binnacle/screens/home/
 ```
 
 ```text
@@ -143,7 +144,8 @@ region again goes back to normal.
 
 `Keys on ...` names the screen, then each key and what it does, in the screen's own order. Under
 the keys, a few words on how the screen works, like how long answers are kept or which calls are
-billed. The last line: `m` for the marks, how to close, and `:`.
+billed. Then a line with `m` for the marks, how to close, and `:`, and last, the address of the
+screen's page on this site, when the window has room for it.
 
 `m` shows **What the marks mean**: every mark Binnacle draws, one meaning each, and what the
 colours mean. The [glossary](../reference/glossary.md) has the same marks, with where each one shows
