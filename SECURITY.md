@@ -27,7 +27,8 @@ Of most interest:
   value at once. Any path where a value leaks is high severity.
 - **The read-only promise.** Any way Binnacle could create, change, or delete something in AWS.
 - **Calls made without asking.** A billed call, or a secret read, that runs before the user says
-  yes. (Listing secrets and listing S3 buckets don't ask yet; that is known and being fixed.)
+  yes. (Listing S3 buckets in the background is the one stated exception; see
+  `docs/permissions.md`.)
 - **Credentials.** Anything that exposes AWS credentials or SSO tokens, or uses a profile the user
   did not pick.
 - **The release chain.** The binaries and checksums on GitHub Releases.

@@ -82,6 +82,18 @@ type PartList struct {
 	Problems []string
 }
 
+// noBucketsKey marks a context in which Parts lists no S3 buckets.
+type noBucketsKey struct{}
+
+// WithoutBuckets returns a context in which Parts skips s3:ListBuckets,
+// the one billed call it makes (buckets: false in the config).
+func WithoutBuckets(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noBucketsKey{}, true)
+}
+
+// BucketsOff reports whether ctx came from WithoutBuckets.
+func BucketsOff(ctx context.Context) bool { return ctx.Value(noBucketsKey{}) != nil }
+
 // PartsFunc reads a profile's parts. The real one is Parts.
 type PartsFunc func(ctx context.Context, profile string) (PartList, error)
 
@@ -89,7 +101,8 @@ type PartsFunc func(ctx context.Context, profile string) (PartList, error)
 // Amplify apps with their branches, sorted by kind and name. All calls are
 // read-only: cognito-idp:ListUserPools, amplify:ListApps and
 // amplify:ListBranches are free; s3:ListBuckets is billed by S3 as a list
-// request (about $0.005 for 1,000; Binnacle makes one each time it reads).
+// request (about $0.005 for 1,000; Binnacle makes one each time it reads),
+// and is skipped in a context from WithoutBuckets.
 // A kind that cannot be read is left out and named in Problems; err is
 // set only when none could be read.
 func Parts(ctx context.Context, profile string) (PartList, error) {
@@ -116,10 +129,14 @@ func Parts(ctx context.Context, profile string) (PartList, error) {
 		})
 	}
 	read("Cognito user pools", func() ([]Part, error) { return userPools(ctx, cognitoidentityprovider.NewFromConfig(cfg)) })
-	read("S3 buckets", func() ([]Part, error) { return buckets(ctx, s3.NewFromConfig(cfg), cfg.Region) })
+	kinds := 2
+	if !BucketsOff(ctx) {
+		kinds++
+		read("S3 buckets", func() ([]Part, error) { return buckets(ctx, s3.NewFromConfig(cfg), cfg.Region) })
+	}
 	read("Amplify apps", func() ([]Part, error) { return amplifyApps(ctx, amplify.NewFromConfig(cfg)) })
 	wg.Wait()
-	if len(errs) == 3 {
+	if len(errs) == kinds {
 		return PartList{Problems: out.Problems}, errors.Join(errs...)
 	}
 	SortParts(out.Parts)

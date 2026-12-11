@@ -109,6 +109,7 @@ type App struct {
 	readScans   risks.ScansFunc      // reads image scan results
 	readCost    cost.ReadFunc        // reads cost: billed, so only after a yes
 	costs       map[string]costState // cost read for each profile, kept until quit
+	billedOK    map[string]bool      // billed lists said yes to, by billedKey, until quit
 	cfg         groups.Config        // the .binnacle.yaml, if any
 	grp         groupsView           // :groups
 	sorted      *sortCache           // the last Sorter made, shared by copies of App

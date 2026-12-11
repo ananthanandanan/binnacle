@@ -1,10 +1,13 @@
 package ui
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
 // openList opens a list from the palette on Home.
@@ -12,6 +15,9 @@ func openList(t *testing.T, profile, word string) App {
 	t.Helper()
 	a := demoHome(t, profile)
 	a = typePalette(t, a, word)
+	if a.res.asking { // listing secrets is billed: say yes
+		a, _ = press(t, a, runes("y"))
+	}
 	if a.screen != screenResources || a.res.loading {
 		t.Fatalf(": %s should open the list: screen %v", word, a.screen)
 	}
@@ -103,5 +109,39 @@ func TestServiceLinks(t *testing.T) {
 	view = ansi.Strip(strings.Join(a.serviceLines(76), "\n"))
 	if !strings.Contains(view, "Stack     none; not made with CloudFormation") {
 		t.Errorf("a service no stack made should say so:\n%s", view)
+	}
+}
+
+// Listing secrets is billed: :secrets asks first, with the price, and
+// makes no call until y. A yes holds for the profile until quit.
+func TestSecretsAskFirst(t *testing.T) {
+	a := demoHome(t, "acme-dev")
+	calls := 0
+	list := a.rf.secrets
+	a.rf.secrets = func(ctx context.Context, profile string) (inventory.SecretList, error) {
+		calls++
+		return list(ctx, profile)
+	}
+	a = typePalette(t, a, "secrets")
+	view := ansi.Strip(a.View().Content)
+	if !a.res.asking || calls != 0 || !strings.Contains(view, "$0.05 per 10,000") || !strings.Contains(view, "y list them") {
+		t.Fatalf(":secrets should ask first and read nothing (calls %d):\n%s", calls, view)
+	}
+	checkFits(t, "secrets question", a.View().Content)
+	a, _ = press(t, a, runes("n"))
+	if a.screen != screenHome || calls != 0 {
+		t.Fatalf("n should go back without reading: screen %v, calls %d", a.screen, calls)
+	}
+
+	a = typePalette(t, a, "secrets")
+	a, _ = press(t, a, runes("y"))
+	if calls != 1 || len(a.res.secrets) == 0 {
+		t.Fatalf("y should read once: calls %d", calls)
+	}
+	a, _ = press(t, a, runes("r"))
+	a, _ = press(t, a, esc)
+	a = typePalette(t, a, "secrets")
+	if a.res.asking || calls != 3 {
+		t.Errorf("after a yes, r and opening again should read without asking: asking %v, calls %d", a.res.asking, calls)
 	}
 }

@@ -19,8 +19,9 @@ These rules apply to everyone who changes the code, human or AI agent.
   to the list of secrets it will read. It turns each value into fingerprints in memory and drops
   it at once (see `internal/secrets`).
 - **Ask before a billed call.** A call that costs money runs only after the user says yes, with a
-  note on what it costs. Listing secrets and listing S3 buckets do not ask yet; that is a known gap,
-  and new code must not add another.
+  note on what it costs. The one exception is listing S3 buckets in the background (about
+  $0.000005 a call): it is stated in `docs/permissions.md` and `buckets: false` turns it off. New
+  code must not add another.
 - **No real account data in the repo.** The repo is public, git history included. Never commit real
   account IDs, resource names, profile names, URLs, secret names, or configs from a real AWS setup:
   not in code, tests, docs, screenshots, or commit messages. Use made-up examples only: the demo's

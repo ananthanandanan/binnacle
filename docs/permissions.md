@@ -13,7 +13,8 @@ that is not listed here, the build fails.
 - A missing permission is not fatal. The screen that needs it says "Something went wrong" with
   AWS's error, or an amber "Could not read …" line, and the rest keeps working. Some background
   reads (databases, stacks, logins, files, sites) just show less when they are refused.
-- Three calls cost money: listing S3 buckets, listing secrets, and the cost tab. See
+- A few calls cost money: the cost tab, reading and listing secrets, and listing S3 buckets. All
+  but the bucket list ask first, with the price; `buckets: false` turns the bucket list off. See
   [Calls that cost money](#calls-that-cost-money).
 - Two things need extra permissions that you may want to keep apart: reading secret values for
   the Wiring check (`v`), and reading costs (`$`). Both ask you first, every time.
@@ -114,13 +115,17 @@ for your region.
 | Call | When | Price | Asks first? |
 |---|---|---|---|
 | `ce:GetCostAndUsage` | the Cost tab, after `$` and then `y` | $0.01 per call | Yes, every time |
-| `secretsmanager:GetSecretValue` | `v` (Wiring check), one call per secret listed | $0.05 per 10,000 calls | Yes: it lists the secrets and waits for `y` |
-| `secretsmanager:ListSecrets` | `:secrets`, and the secrets row of a product; one call per 100 secrets | $0.05 per 10,000 calls | Not yet |
-| `s3:ListBuckets` | the background read for logins, files, and sites, once per profile and region (again on `r`) | billed as an S3 LIST request: $0.005 per 1,000 | Not yet |
+| `secretsmanager:GetSecretValue` | `v` (Wiring check), one call per secret listed | $0.05 per 10,000 calls | Yes: it lists the secrets, says what they cost, and waits for `y` |
+| `secretsmanager:ListSecrets` | `:secrets`, and the secrets row of a product; one call per 100 secrets | $0.05 per 10,000 calls | Yes, once for each profile and region, until you quit |
+| `s3:ListBuckets` | the background read for logins, files, and sites, once per profile and region (again on `r`) | billed as an S3 LIST request: $0.005 per 1,000 | No: see below |
 | `kms:Decrypt` | `v`, made by AWS for you, only for secrets under your own KMS key | $0.03 per 10,000 after 20,000 free a month | Part of the `v` yes |
 
-For a typical session these are fractions of a cent. Listing buckets and listing secrets will ask
-first in a coming version.
+For a typical session these are fractions of a cent.
+
+The bucket list does not ask: it runs in the background to find each product's files, and one
+call costs about $0.000005, so a question would cost you more time than the call costs money. To
+turn it off, put `buckets: false` in `.binnacle.yaml` (see [config](config.md)). Buckets then come
+only from a product's stacks, which is free.
 
 `logs:FilterLogEvents` has no per-call price on AWS's CloudWatch pricing page. Every other call
 here is free to make.

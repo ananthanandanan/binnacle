@@ -59,7 +59,7 @@ func TestWiringAsksFirst(t *testing.T) {
 	for _, want := range []string{"Read 3 secrets (2 in acme-staging, 1 in acme-prod) to check",
 		"acme-staging  secretsmanager get-secret-value  storefront/staging",
 		"acme-prod     secretsmanager get-secret-value  storefront/prod",
-		"Values are never shown or saved", "y read · n cancel"} {
+		"AWS bills each Secrets Manager read: about $0.05 per 10,000; this is", "Values are never shown or saved", "y read · n cancel"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("want %q in:\n%s", want, view)
 		}

@@ -3,6 +3,7 @@ package demo
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/ananthanandanan/binnacle/internal/inventory"
@@ -13,7 +14,7 @@ import (
 // whose branches are the environments; Storefront has a bucket for images
 // and a login whose name a stack made up, so only its stack ties it to
 // Storefront. CDK's own bucket belongs to no product.
-func Parts(_ context.Context, profile string) (inventory.PartList, error) {
+func Parts(ctx context.Context, profile string) (inventory.PartList, error) {
 	account, ok := accounts[profile]
 	if !ok {
 		return inventory.PartList{}, errors.New("demo: no parts for profile " + profile)
@@ -45,6 +46,9 @@ func Parts(_ context.Context, profile string) (inventory.PartList, error) {
 	}
 	out = append(out, inventory.Part{Kind: inventory.PartFiles, Name: "cdk-hnb659fds-assets-" + account + "-eu-west-1",
 		ID: "cdk-hnb659fds-assets-" + account + "-eu-west-1", Created: day(300)})
+	if inventory.BucketsOff(ctx) { // buckets: false
+		out = slices.DeleteFunc(out, func(p inventory.Part) bool { return p.Kind == inventory.PartFiles })
+	}
 	inventory.SortParts(out)
 	return inventory.PartList{Parts: out}, nil
 }

@@ -117,6 +117,7 @@ tags:                # more tag keys to read, before the usual ones
 
 unmarked: production # for names, tags, and profiles that say no environment
 guess: false         # don't guess that plain names are production (on when left out)
+buckets: false       # don't list S3 buckets, a call S3 bills (on when left out)
 ```
 
 `unmarked` takes an environment listed under `environments`, or a usual word like `production`,
@@ -128,6 +129,11 @@ name it that way, and guessing production is the safe mistake. If your plain nam
 sandbox copies, set `guess: false`. Those then show under NO ENVIRONMENT, unless a tag, a word in
 the name, the profile, or `unmarked` places them. `unmarked` comes before the guess, so with
 `unmarked` set the guess never runs anyway.
+
+`buckets` is on when left out. To find each product's files, Binnacle lists the S3 buckets in the
+profile's region once (and again on `r`). S3 bills that like any list request, about $0.000005 a
+call. With `buckets: false` it never lists them: a product's buckets then come only from its
+CloudFormation stacks, which is free, and buckets made by hand don't show.
 
 An environment's `name` also counts as one of its words. An environment you add that is not
 `production: true` keeps its usual color when its name is a known word (`staging` stays amber),

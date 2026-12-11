@@ -905,6 +905,15 @@ func (a App) askLines(needs []secrets.Need, settingsN, width int) []string {
 		line := "  " + n.Profile + strings.Repeat(" ", profW-len(n.Profile)) + "  " + call + "  " + n.Ref.ShortName()
 		out = append(out, ansi.Truncate(line, width, "…"))
 	}
+	billed := 0
+	for _, n := range needs {
+		if n.Ref.Store != "Parameter Store" {
+			billed++
+		}
+	}
+	if billed > 0 {
+		out = append(out, hintStyle.Render(ansi.Truncate(fmt.Sprintf("AWS bills each Secrets Manager read: about $0.05 per 10,000; this is %d.", billed), width, "…")))
+	}
 	out = append(out, hintStyle.Render(ansi.Truncate("Values are never shown or saved. Only fingerprints are kept.", width, "…")))
 	return out
 }

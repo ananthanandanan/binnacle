@@ -302,3 +302,16 @@ func TestClusterBareMentions(t *testing.T) {
 		t.Error("Mentions is wrong")
 	}
 }
+
+func TestBucketsOff(t *testing.T) {
+	if cfg, _ := Parse([]byte("tags:\n  environment: [env]\n")); !cfg.ListsBuckets() {
+		t.Error("buckets should be listed when the file says nothing")
+	}
+	cfg, err := Parse([]byte("buckets: false\n"))
+	if err != nil || cfg.ListsBuckets() {
+		t.Errorf("buckets: false should stop the bucket list: %v", err)
+	}
+	if _, err := Parse([]byte("buckets: maybe\n")); err == nil || !strings.Contains(err.Error(), `"maybe" should be true or false`) {
+		t.Errorf("a word that is not true or false should say so: %v", err)
+	}
+}

@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -9,6 +11,7 @@ import (
 
 	"github.com/ananthanandanan/binnacle/internal/demo"
 	"github.com/ananthanandanan/binnacle/internal/groups"
+	"github.com/ananthanandanan/binnacle/internal/inventory"
 )
 
 // demoHomeOf is Home for any demo profile, including ones without
@@ -208,5 +211,37 @@ func TestGuessAndUnknownBadge(t *testing.T) {
 	a = demoHomeOf(t, "acme-main").WithConfig(cfg)
 	if bar := topLine(a); strings.Contains(bar, "?") {
 		t.Errorf("with unmarked, no ? badge: %q", bar)
+	}
+}
+
+// buckets: false: the background read asks for parts without the billed
+// S3 list, and the demo then has no buckets but the stacks' own.
+func TestBucketsOffSkipsS3(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		cfg, err := groups.Parse(fmt.Appendf(nil, "buckets: %v\n", on))
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := demoHomeOf(t, "acme-main").WithConfig(cfg)
+		var off bool
+		read := a.rf.parts
+		a.rf.parts = func(ctx context.Context, profile string) (inventory.PartList, error) {
+			off = inventory.BucketsOff(ctx)
+			return read(ctx, profile)
+		}
+		_, cmd := a.sideCmd(true)
+		msg := cmd().(sideMsg)
+		if off == on {
+			t.Errorf("buckets: %v, but the read skipped S3: %v", on, off)
+		}
+		files := 0
+		for _, p := range msg.parts {
+			if p.Kind == inventory.PartFiles {
+				files++
+			}
+		}
+		if (files > 0) != on {
+			t.Errorf("buckets: %v gave %d buckets", on, files)
+		}
 	}
 }

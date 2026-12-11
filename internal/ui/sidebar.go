@@ -74,11 +74,14 @@ func (a App) sideCmd(fresh bool) (App, tea.Cmd) {
 		return a, nil
 	}
 	a.side = sideData{key: key, loading: true}
-	profile, pin, rf := a.profile.Name, a.pin(), a.rf
+	profile, pin, rf, buckets := a.profile.Name, a.pin(), a.rf, a.cfg.ListsBuckets()
 	return a, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
 		ctx = pin.ctx(cacheContext(ctx, fresh), profile)
+		if !buckets {
+			ctx = inventory.WithoutBuckets(ctx) // buckets: false: no billed S3 list
+		}
 		msg := sideMsg{key: key}
 		var wg sync.WaitGroup
 		if rf.dbs != nil {

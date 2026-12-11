@@ -88,6 +88,7 @@ type resourcesView struct {
 	filter    string
 	filtering bool
 	note      string
+	asking    bool // listing secrets is billed: waiting for y or n
 
 	// Set when opened from the Service screen's product column.
 	pick  string              // the row to select once the list is read
@@ -106,12 +107,27 @@ type resourcesMsg struct {
 	err      error
 }
 
-// openResources shows a list and reads it.
+// openResources shows a list and reads it. Listing secrets is billed, so
+// for secrets it first asks, once for each profile and region.
 func (a App) openResources(kind resKind) (App, tea.Cmd) {
 	a.screen = screenResources
 	a.res = resourcesView{kind: kind, gen: a.res.gen + 1, loading: true}
+	if kind == resSecrets && !a.billedOK[a.billedKey()] && a.rf.secrets != nil {
+		a.res.loading, a.res.asking = false, true
+		return a, nil
+	}
+	return a, a.readResources()
+}
+
+// billedKey is what a yes to a billed list is kept under: AWS bills by
+// account and region, and each profile and region is read on its own.
+func (a App) billedKey() string { return a.profile.Name + "@" + a.profile.Region }
+
+// readResources reads the open list.
+func (a App) readResources() tea.Cmd {
+	kind := a.res.kind
 	gen, profile, pin, rf := a.res.gen, a.profile.Name, a.pin(), a.rf
-	return a, func() tea.Msg {
+	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
 		ctx = pin.ctx(ctx, profile)
@@ -205,6 +221,26 @@ func (v resourcesView) rows() int { return len(v.visible()) }
 func (a App) updateResources(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	v := &a.res
 	v.note = ""
+	if v.asking {
+		switch msg.String() {
+		case "q":
+			return a, tea.Quit
+		case "y":
+			if a.billedOK == nil {
+				a.billedOK = map[string]bool{}
+			}
+			a.billedOK[a.billedKey()] = true
+			v.asking, v.loading = false, true
+			return a, a.readResources()
+		case "n", "esc":
+			a.screen = screenHome
+			if v.back {
+				a.screen = screenService
+			}
+			a.res.gen++
+		}
+		return a, nil
+	}
 	if v.filtering {
 		switch msg.String() {
 		case "esc":
@@ -349,6 +385,12 @@ func (a App) resourcesBody() string {
 	width := max(a.width, 20) - 4 // 4 is the body padding
 	title := boldStyle.Render(v.kind.title())
 	switch {
+	case v.asking:
+		ask := "List the secret names? This reads names only, never values, with " +
+			"secretsmanager:ListSecrets, which AWS bills at about $0.05 per 10,000 calls " +
+			"(one call for every 100 secrets). Parameter Store names are free. Binnacle asks once " +
+			"for each profile and region, until you quit."
+		return title + "\n\n" + ansi.Wordwrap(ask, width, "") + "\n\n" + hintStyle.Render("y list them · n back · q quit")
 	case v.loading:
 		return title + "\n\nReading " + v.kind.title() + "…\n\n" + hintStyle.Render("esc back · q quit")
 	case v.err != nil:

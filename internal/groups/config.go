@@ -36,6 +36,10 @@ type Config struct {
 	// production when the same product is also in staging or dev. Left
 	// out, it is on.
 	Guess *bool `yaml:"guess"`
+	// Buckets, when false, stops Binnacle listing S3 buckets, a call S3
+	// bills. Buckets then come only from a product's stacks. Left out, it
+	// lists them.
+	Buckets *bool `yaml:"buckets"`
 
 	// Path is where the config was read from; "" when there is none.
 	Path string `yaml:"-"`
@@ -44,6 +48,10 @@ type Config struct {
 // Guessing reports whether the guess is on: it is unless the file says
 // guess: false.
 func (c Config) Guessing() bool { return c.Guess == nil || *c.Guess }
+
+// ListsBuckets reports whether Binnacle lists S3 buckets: it does unless
+// the file says buckets: false.
+func (c Config) ListsBuckets() bool { return c.Buckets == nil || *c.Buckets }
 
 // EnvRule is one environment.
 type EnvRule struct {

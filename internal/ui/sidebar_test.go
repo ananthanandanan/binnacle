@@ -150,6 +150,10 @@ func TestOpenFromColumn(t *testing.T) {
 	}
 	fitsIn(t, "secrets preview", a.View().Content, 120)
 	a, _ = press(t, a, enter)
+	if !a.res.asking {
+		t.Fatalf("enter on secrets should ask before the billed list")
+	}
+	a, _ = press(t, a, runes("y"))
 	view = ansi.Strip(a.View().Content)
 	if a.screen != screenResources || a.res.kind != resSecrets || !strings.Contains(view, "read by storefront in staging") {
 		t.Fatalf("enter on secrets should open :secrets for staging's storefront:\n%s", view)
