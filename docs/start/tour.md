@@ -97,7 +97,7 @@ Press `v`. Binnacle lists the secrets it would read, says what AWS bills for tha
 ```
 
 Press `y`. Now each secret setting says whether its value matches, and `✘ key missing` marks a
-key the service asks for that its secret does not have. That is the kind of thing that fails a
+key the service asks for that its secret does not have. A missing key like that fails a
 deploy.
 
 ## 8. Jump anywhere

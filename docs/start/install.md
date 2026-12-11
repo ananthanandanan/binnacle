@@ -69,8 +69,8 @@ go build -trimpath -ldflags "-s -w"
 `-trimpath -ldflags "-s -w"` leaves out debug data, so the binary is smaller, like the release
 ones. Plain `go build` works too.
 
-`./binnacle` runs the copy in this folder. To type just `binnacle`, move it to a folder on your
-`PATH`, like `/usr/local/bin` or `~/go/bin`.
+`./binnacle` runs the copy in this folder. To run it as `binnacle` from any folder, move it to a
+folder on your `PATH`, like `/usr/local/bin` or `~/go/bin`.
 
 ## Check it works
 

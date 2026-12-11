@@ -9,10 +9,11 @@ that is not listed here, the build fails.
 !!! tip "You don't need to set anything up"
 
     Binnacle uses whatever your profile is already allowed to do. If your usual role can look
-    around your AWS account, Binnacle mostly just works. When something is not allowed, only that
-    screen says so, with AWS's error naming the missing permission; the rest keeps working.
+    around your AWS account, most of Binnacle works with no setup. When something is not allowed,
+    only that screen says so, with AWS's error naming the missing permission; the rest keeps
+    working.
 
-    The policy below is for two cases: an admin who wants a role **just for Binnacle**, with
+    The policy below is for two cases: an admin who wants a role **only for Binnacle**, with
     exactly what it needs and nothing more, or someone whose role lacks a few permissions and
     wants to know what to ask for.
 
@@ -21,8 +22,8 @@ that is not listed here, the build fails.
 - Binnacle uses the profiles in `~/.aws/config` (or `--profile`, or `AWS_PROFILE`). It can do only
   what that profile's role allows.
 - A missing permission is not fatal. The screen that needs it says "Something went wrong" with
-  AWS's error, or an amber "Could not read …" line, and the rest keeps working. Some background
-  reads (databases, stacks, logins, files, sites) just show less when they are refused.
+  AWS's error, or an amber "Could not read" line, and the rest keeps working. Some background
+  reads (databases, stacks, logins, files, sites) show less when they are refused.
 - A few calls cost money: the cost tab, reading and listing secrets, and listing S3 buckets. All
   but the bucket list ask first, with the price; `buckets: false` turns the bucket list off. See
   [Calls that cost money](#calls-that-cost-money).

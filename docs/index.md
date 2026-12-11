@@ -32,9 +32,9 @@ their state. Every name and number here is made up.*
 - **One screen per question.** What runs where, and is it healthy? Why did this deploy fail? What
   do the logs say? Is staging set up like production? Who changed this, and when? What should I
   fix, and what does the account cost?
-- **Products and environments, not just resources.** Binnacle sorts each service and database into
-  a product (Storefront), an environment (staging), and a part (api), from your tags and names.
-  Production is always marked in red.
+- **Products and environments.** Binnacle sorts each service and database into a product
+  (Storefront), an environment (staging), and a part (api), from your tags and names. Production
+  is always marked in red.
 - **The command behind every answer.** Each screen shows the AWS CLI commands that read the same
   data, so you can check the answer and learn the commands.
 - **One binary.** No AWS CLI, no runtime, nothing else to install. It uses your existing AWS
