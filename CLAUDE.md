@@ -47,3 +47,5 @@ turns off the guess that plain names are production. Next: the release and docs 
 
 - Go, Bubble Tea, Lip Gloss, AWS SDK for Go v2.
 - Build: `go build` gives one binary. Cross-builds for macOS (arm64, amd64) and Linux.
+- Release builds: `go build -trimpath -ldflags "-s -w -X main.version=vX.Y.Z -X main.commit=SHA
+  -X main.date=YYYY-MM-DD"`. Without `-X`, `--version` reads Go's build info (`version.go`).

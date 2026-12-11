@@ -115,6 +115,13 @@ go build
 ```
 
 This gives one binary with nothing else to install. You don't need the AWS CLI.
+`./binnacle --version` says which commit it was built from.
+
+For a smaller binary, like the release ones, leave out the debug data:
+
+```bash
+go build -trimpath -ldflags "-s -w"
+```
 
 `./binnacle --demo` shows made-up data and makes no AWS calls. The demo profile `acme-main` holds
 staging and production in one account.

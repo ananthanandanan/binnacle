@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime/debug"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -35,8 +36,9 @@ func run() error {
 	profileFlag := flag.String("profile", "", "AWS profile to use (otherwise AWS_PROFILE, otherwise a picker)")
 	demoFlag := flag.Bool("demo", false, "show made-up data; reads no AWS files and makes no AWS calls")
 	configFlag := flag.String("config", "", "the config file (otherwise ./"+groups.FileName+", then ~/"+groups.FileName+"); see docs/config.md")
+	versionFlag := flag.Bool("version", false, "print the version and stop")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Usage: binnacle [--profile NAME] [--config FILE] [--demo]\n\n"+
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: binnacle [--profile NAME] [--config FILE] [--demo] [--version]\n\n"+
 			"Binnacle is a read-only terminal app for looking at an AWS account.\n\n")
 		flag.PrintDefaults()
 	}
@@ -44,6 +46,11 @@ func run() error {
 	if flag.NArg() > 0 {
 		flag.Usage()
 		return fmt.Errorf("unexpected argument %q", flag.Arg(0))
+	}
+	if *versionFlag {
+		info, _ := debug.ReadBuildInfo()
+		fmt.Println(versionText(info))
+		return nil
 	}
 
 	if *demoFlag {
