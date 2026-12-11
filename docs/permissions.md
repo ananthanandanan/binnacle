@@ -6,6 +6,16 @@ AWS call it makes, the IAM permissions those calls need, and which ones cost mon
 A test (`permissions_test.go`) checks this page against the code: if Binnacle starts making a call
 that is not listed here, the build fails.
 
+!!! tip "You don't need to set anything up"
+
+    Binnacle uses whatever your profile is already allowed to do. If your usual role can look
+    around your AWS account, Binnacle mostly just works. When something is not allowed, only that
+    screen says so, with AWS's error naming the missing permission; the rest keeps working.
+
+    The policy below is for two cases: an admin who wants a role **just for Binnacle**, with
+    exactly what it needs and nothing more, or someone whose role lacks a few permissions and
+    wants to know what to ask for.
+
 ## The short version
 
 - Binnacle uses the profiles in `~/.aws/config` (or `--profile`, or `AWS_PROFILE`). It can do only
@@ -21,8 +31,10 @@ that is not listed here, the build fails.
 
 ## The policy
 
-Attach this to the role your profile uses. It covers everything except the Wiring check and cost.
-Those two are statements below; to allow them, add them to the policy's `Statement` list.
+If you or your admin make a role for Binnacle, give it this policy. It allows only reading, and
+covers everything except the Wiring check and cost. Those two are statements below; to allow
+them, add them to the policy's `Statement` list. To fill a gap in an existing role, add only the
+actions it is missing.
 
 ```json
 {

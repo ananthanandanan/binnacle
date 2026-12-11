@@ -46,7 +46,7 @@ tar -xzf "$FILE" binnacle
 sudo mv binnacle /usr/local/bin/
 ```
 
-!!! warning "macOS: “cannot be opened because the developer cannot be verified”"
+!!! warning "macOS says the developer cannot be verified"
 
     The release binaries are not signed by Apple. If you downloaded the file with a browser, macOS
     may refuse to run it. Clear the download mark once, then it runs:
