@@ -152,3 +152,12 @@ func TestHelpMarks(t *testing.T) {
 		}
 	}
 }
+
+// The help's footer offers ":", so : there closes the help and opens the
+// palette.
+func TestColonInHelpOpensPalette(t *testing.T) {
+	a, _ := press(t, demoHome(t, "acme-dev"), runes("?"), runes(":"))
+	if a.help || !a.pal.open {
+		t.Errorf(": in the help should close it and open the palette: help %v, palette %v", a.help, a.pal.open)
+	}
+}

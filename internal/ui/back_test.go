@@ -127,3 +127,32 @@ func TestEscBackThroughTwoServices(t *testing.T) {
 		t.Errorf("esc should end on Home: screen %v", a.screen)
 	}
 }
+
+func TestEscBackFromGroups(t *testing.T) {
+	a := typePalette(t, demoService(t, "acme-dev", "ledger-api"), "groups")
+	if a.screen != screenGroups {
+		t.Fatalf(":groups should open: screen %v", a.screen)
+	}
+	a, _ = press(t, a, esc)
+	if a.screen != screenService || a.svc.target.Name != "ledger-api" {
+		t.Errorf("esc on :groups opened from a service should go back to it: screen %v, service %q", a.screen, a.svc.target.Name)
+	}
+	a = typePalette(t, demoHome(t, "acme-dev"), "groups")
+	if a, _ = press(t, a, esc); a.screen != screenHome {
+		t.Errorf("esc on :groups opened from Home should go Home: screen %v", a.screen)
+	}
+}
+
+func TestEscBackFromChanges(t *testing.T) {
+	a := typePalette(t, openList(t, "acme-dev", "stacks"), "changes")
+	if a.screen != screenChanges {
+		t.Fatalf(":changes should open: screen %v", a.screen)
+	}
+	if a, _ = press(t, a, esc); a.screen != screenResources {
+		t.Errorf("esc on :changes opened from a list should go back to it: screen %v", a.screen)
+	}
+	a, _ = press(t, demoService(t, "acme-dev", "ledger-api"), runes("h"))
+	if a, _ = press(t, a, esc); a.screen != screenService {
+		t.Errorf("esc on h's changes should go back to the service: screen %v", a.screen)
+	}
+}

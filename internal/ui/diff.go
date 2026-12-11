@@ -50,6 +50,11 @@ type diffView struct {
 	// m links two settings with different names, to compare them.
 	links   []settings.Link
 	linking *linkPick // picking the other setting, while m is open
+
+	// back is the diff p was pressed on: esc on the pick screen returns
+	// to it as it was. nil when the pick screen came from the Service
+	// screen.
+	back *diffView
 }
 
 // linkPick is the list m shows: the settings on the other side to link
@@ -137,7 +142,7 @@ func (a App) openPick() (App, tea.Cmd) {
 
 // pickFrom reads the services of profile for the pick screen.
 func (a App) pickFrom(profile string) (App, tea.Cmd) {
-	a.diff = diffView{profile: profile, loading: true, rightFrom: a.diff.rightFrom, right: a.diff.right}
+	a.diff = diffView{profile: profile, loading: true, rightFrom: a.diff.rightFrom, right: a.diff.right, back: a.diff.back}
 	list := a.pin().list(a.home.list)
 	if list == nil {
 		return a, func() tea.Msg {
@@ -236,6 +241,10 @@ func (a App) updatePick(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "esc":
 		if d.filter != "" {
 			d.filter, d.cursor = "", 0
+			return a, nil
+		}
+		if d.back != nil { // opened with p: back to that diff
+			a.diff, a.screen = *d.back, screenDiff
 			return a, nil
 		}
 		a.screen = screenService
@@ -396,7 +405,11 @@ func (a App) updateDiff(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		a.screen = screenService
 		a.diff = diffView{}
 	case "p":
-		return a.openPick()
+		was := a.diff
+		was.back = nil
+		a, cmd := a.openPick()
+		a.diff.back = &was
+		return a, cmd
 	case "m":
 		if !d.reading && !d.waiting && d.rightErr == nil && n > 0 {
 			a = a.startLink(d.shownRows()[min(d.at, n-1)])

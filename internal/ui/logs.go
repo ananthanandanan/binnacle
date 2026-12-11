@@ -482,6 +482,9 @@ func (a App) logsBody() string {
 		below = append(below, v.note)
 	}
 	keys1 := "↑↓ move · / filter · f follow on/off · r same request · [ ] range"
+	if v.fixed() { // a task's run, or a moment from t: nothing to follow, no range to change
+		keys1 = "↑↓ move · / filter · r same request"
+	}
 	keys2 := "t same time, other env · y copy line · c copy command · esc back · ? help"
 	switch {
 	case v.choose != nil:

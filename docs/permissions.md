@@ -154,13 +154,13 @@ Calls use the profile's region, except Cost Explorer, which is always `us-east-1
 | Service screen | `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `apprunner:DescribeService`, `cloudformation:DescribeStackResources`, `cloudformation:DescribeStacks` | on open and on `r` |
 | Tasks (`t`) | `ecs:ListTasks`, `ecs:DescribeTasks` | on open and on `r` |
 | Logs (`l`) | `logs:FilterLogEvents` | on open, then every 3 seconds while following (`f`) |
-| Deploy watch (`w`) | `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `elasticloadbalancing:DescribeTargetHealth` | every 5 seconds while open |
+| Deploy watch (`w`) | `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTasks`, `ecs:DescribeTasks`, `elasticloadbalancing:DescribeTargetHealth` | every 5 seconds while open |
 | Settings diff (`d`) | the Home calls for the profile you pick from, then the Service screen calls for the service you pick | on pick |
-| Every environment (`e`), Logs in another environment (Logs `t`) | `sts:GetCallerIdentity` and the Home calls, for **every profile** in `~/.aws/config`; then the Service screen calls for each match | on `e` or `t` |
+| Every environment (`e`), Logs in another environment (Logs `t`) | the Home service-list calls, for **every profile** in `~/.aws/config`; then the Service screen calls for each match | on `e` or `t` |
 | Wiring check (`v`) | `secretsmanager:GetSecretValue`, `ssm:GetParameter` (with decryption) | after you say `y` to the list |
 | `:stacks` | `cloudformation:DescribeStacks` | on open and on `r` |
 | `:databases` | `rds:DescribeDBClusters`, `rds:DescribeDBInstances` | on open and on `r` |
-| `:secrets` | `secretsmanager:ListSecrets`, `ssm:DescribeParameters` | on open and on `r` (names only, never values) |
+| `:secrets` | `secretsmanager:ListSecrets`, `ssm:DescribeParameters` | after you say `y`, once per profile and region; then on open and on `r` (names only, never values) |
 | Who changed what (`:changes`, `h`) | `cloudtrail:LookupEvents` | 50 events a page; more on scroll |
 | `:risks` | `ecr:DescribeImageScanFindings`, `cloudformation:DescribeStacks`, `rds:DescribeDBClusters`, `rds:DescribeDBInstances` | on open and on `r` |
 | Cost tab (`$`) | `ce:GetCostAndUsage` | after you say `y` |

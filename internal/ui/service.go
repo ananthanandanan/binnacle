@@ -705,7 +705,7 @@ func (a App) serviceLinks(width int) []string {
 	}
 	rows := a.pairs([][2]string{{"Stack", stack}, {"Database", db}})
 	out := rows[:1:1]
-	if v.stackFound && v.stack.Reason != "" && inventory.StackHealth(v.stack.Status) != inventory.HealthOK {
+	if h := inventory.StackHealth(v.stack.Status); v.stackFound && v.stack.Reason != "" && (h == inventory.HealthWarn || h == inventory.HealthBad) {
 		out = append(out, wrap("Why: "+v.stack.Reason, width, "            ", hintStyle)...)
 	}
 	out = append(out, rows[1])

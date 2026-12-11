@@ -59,6 +59,9 @@ func TestTasksFlow(t *testing.T) {
 		v.sources[0].StreamPrefix != "ecs/app/"+id || !strings.Contains(ansi.Strip(a.View().Content), "task "+id[:8]) {
 		t.Fatalf("l should open the task's logs: %+v", v.sources)
 	}
+	if view := ansi.Strip(a.View().Content); strings.Contains(view, "f follow") || strings.Contains(view, "[ ] range") {
+		t.Errorf("a task's logs have nothing to follow and no range to change, so the keys line should not offer f or [ ]:\n%s", view)
+	}
 	cmds := a.logCommands()
 	if len(cmds) != 1 || strings.Contains(cmds[0], "--follow") || !strings.Contains(cmds[0], "--since 20") {
 		t.Errorf("a fixed range's command should read from a time, not follow: %q", cmds)

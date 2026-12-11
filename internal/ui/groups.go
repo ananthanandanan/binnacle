@@ -178,12 +178,17 @@ func (a App) badges(short bool) string {
 type groupsView struct {
 	cursor int
 	note   string
+	from   screen // where esc goes: the screen it was opened on
 }
 
 // openGroups shows :groups. It reads nothing: it sorts Home's list.
 func (a App) openGroups() (App, tea.Cmd) {
+	from := backTo(a.screen)
+	if a.screen == screenGroups {
+		from = a.grp.from // opened again from itself: the same way back
+	}
 	a.screen = screenGroups
-	a.grp = groupsView{}
+	a.grp = groupsView{from: from}
 	return a, nil
 }
 
@@ -195,7 +200,7 @@ func (a App) updateGroups(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "q":
 		return a, tea.Quit
 	case "esc":
-		a.screen = screenHome
+		a.screen = v.from
 	case "up", "k":
 		v.cursor = max(0, v.cursor-1)
 	case "down", "j":

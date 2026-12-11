@@ -74,7 +74,7 @@ Answers are kept for 10s; r asks AWS again. v reads secrets only after you say y
 | `f` | following on or off (reads new lines every 3s) |
 | `r` | show every line of the request on the picked line |
 | `[` `]` | shorter or longer time range (15m, 1h, 24h) |
-| `t` | same time in the next environment of this app (again: the one after) |
+| `t` | same time in another environment of this app (asks which, when there are several) |
 | `y` | copy the picked line |
 | `c` | copy the aws logs tail command |
 | `esc` | clear the request, then the filter, then go back |
@@ -89,7 +89,7 @@ Log lines stay in memory and on screen only. They are never written to a file.
 | --- | --- |
 | `↑` `↓` `k` `j` | move between tasks |
 | `g` `G` | first, last task |
-| `l` | read this task's logs (a stopped task: from start to stop) |
+| `l` | read this task's logs (a stopped task: a minute before it started to a minute after it stopped) |
 | `r` | read the tasks again from AWS |
 | `esc` | back to the Service screen |
 | `?` | show or hide this help |
@@ -239,3 +239,4 @@ Open it with : on any screen but the picker, when no filter is being typed.
 | --- | --- |
 | `m` | what the marks mean; m again: back to the keys |
 | `esc` `?` `q` | close the help |
+| `:` | close the help and open the palette |

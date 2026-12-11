@@ -60,6 +60,7 @@ var docExtra = []DocScreen{
 	{Title: "Help (?)", Keys: []DocKey{
 		{"m", "what the marks mean; m again: back to the keys"},
 		{"esc  ?  q", "close the help"},
+		{":", "close the help and open the palette"},
 	}},
 }
 

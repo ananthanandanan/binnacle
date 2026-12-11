@@ -377,7 +377,7 @@ func (a App) productParts() (product string, out []sideGroup, ok bool) {
 		}
 	}
 	// Then those linked another way: by their own secret, the same stack,
-	// or a stack export.
+	// a stack export, or the stack that made their secret.
 	w := a.wiring()
 	for _, d := range a.allDBs() {
 		for _, s := range services {
@@ -676,7 +676,7 @@ func (a App) previewLines(it sideItem, width int) []string {
 			out = append(out, ansi.Truncate("  "+l.Service.Name+hintStyle.Render(" · "+l.Text()), width, "…"))
 		}
 		out = append(out, "")
-		add("Found by its address in plain settings, its RDS secret, the same CloudFormation stack, or a stack export. No secret value is read, so a service that reads the address from another secret, outside CloudFormation, does not show here.", hintStyle)
+		add("Found by its address in plain settings, its RDS secret, the same CloudFormation stack, a stack export, or the stack that made a secret the service reads. No secret value is read, so a service that reads the address from another secret, outside CloudFormation, does not show here.", hintStyle)
 	case rowPart:
 		out = append(out, a.partLines(it, env, width)...)
 	case rowStack:

@@ -32,7 +32,7 @@ func (a App) WithChanges(f changes.ReadFunc) App {
 type changesView struct {
 	gen     int // goes up each time it opens, so old answers are dropped
 	service string
-	fromSvc bool // opened from the Service screen, so esc goes back there
+	from    screen // where esc goes: the screen it was opened on
 
 	loading bool // reading the first page
 	more    bool // reading the next page
@@ -62,9 +62,12 @@ type changesMsg struct {
 // openChanges shows Who changed what and reads its first page. service is
 // "" for every change, or the name of the service on screen.
 func (a App) openChanges(service string) (App, tea.Cmd) {
-	from := a.screen == screenService
+	from := backTo(a.screen)
+	if a.screen == screenChanges {
+		from = a.chg.from // r, or :changes again: the same way back
+	}
 	a.screen = screenChanges
-	a.chg = changesView{gen: a.chg.gen + 1, service: service, fromSvc: from, loading: true}
+	a.chg = changesView{gen: a.chg.gen + 1, service: service, from: from, loading: true}
 	return a, a.changesCmd("")
 }
 
@@ -186,16 +189,13 @@ func (a App) updateChanges(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			v.filter, v.cursor = "", 0
 			break
 		}
-		a.screen = screenHome
-		if v.fromSvc {
-			a.screen = screenService
-		}
+		a.screen = v.from
 		a.chg.gen++
 	case "r":
 		if !v.loading {
 			filter := v.filter
 			a, cmd := a.openChanges(v.service)
-			a.chg.fromSvc, a.chg.filter = v.fromSvc, filter
+			a.chg.filter = filter
 			return a, cmd
 		}
 	case "/":

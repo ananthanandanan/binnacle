@@ -13,8 +13,8 @@ One mark has one meaning, on every screen.
 | --- | --- | --- | --- | --- |
 | `●` | green | Running, healthy, or done | A service, deploy, or stack that is fine; a database that is available | Nothing. |
 | `◐` | amber | In progress: a deploy, a rollout step, a health check | A service deploying; a database starting or changing; a stack being updated; a Deploy watch step | Wait, or press `w` on the service to watch the deploy. |
-| `▲` | amber | Needs a look: degraded, a risk, a warning | A service running fewer tasks than it wants; a stack that rolled back; a risk in Needs attention (red for a high risk) | Open it. `t` on a service shows why tasks stopped; `:risks` says how to fix a risk. |
-| `✘` | red | Failed, or missing | A failed deploy, stack, or Deploy watch step; a failed call on Who changed what; a key missing from a secret in the Wiring check | Open it: the Service screen gives AWS's reason; `t` and `l` show the tasks and logs. |
+| `▲` | amber | Needs a look: degraded, a risk, a warning | A service running fewer tasks than it wants; a stack whose update rolled back; a risk in Needs attention (red for a high risk) | Open it. `t` on a service shows why tasks stopped; `:risks` says how to fix a risk. |
+| `✘` | red | Failed, or missing | A failed deploy or Deploy watch step; a stack that failed, or whose creation rolled back; a failed call on Who changed what; a key missing from a secret in the Wiring check | Open it: the Service screen gives AWS's reason; `t` and `l` show the tasks and logs. |
 | `○` | grey | Paused, or not started yet | An App Runner service paused or an ECS service scaled to 0; a stopped database; a Deploy watch step not reached yet | Nothing, unless it should be running. |
 | `✔` | green | Checked, and fine | The Wiring check finding every key; a Deploy watch step done; Risks finding nothing to fix | Nothing. |
 | `–` | grey | None, or nothing to show | A grid cell where a product has nothing in that environment; a setting on one side only; TASKS for App Runner | Nothing: it is there so an empty space is never mistaken for a missing read. |

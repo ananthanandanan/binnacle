@@ -95,7 +95,12 @@ func TestDiffFlow(t *testing.T) {
 		t.Errorf("tab: profile %s, %v", a.diff.profile, a.diff.err)
 	}
 
-	// esc goes back to the Service screen, still open.
+	// esc goes back to the diff p was pressed on, as it was, then to the
+	// Service screen, still open.
+	a, _ = press(t, a, esc)
+	if a.screen != screenDiff || a.diff.right.Name != "storefront-api" || a.diff.rightFrom != "acme-prod" || len(a.diff.rows) == 0 {
+		t.Errorf("esc on a pick opened with p should go back to the diff: screen %v, right %s in %s", a.screen, a.diff.right.Name, a.diff.rightFrom)
+	}
 	a, _ = press(t, a, esc)
 	if a.screen != screenService || a.svc.target.Name != "storefront-api" {
 		t.Errorf("esc: screen %v", a.screen)

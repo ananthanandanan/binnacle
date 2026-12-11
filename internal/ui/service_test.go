@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+
+	"github.com/charmbracelet/x/ansi"
 	"testing"
 	"time"
 
@@ -252,5 +254,19 @@ func TestServiceAnswerLandsWhileAway(t *testing.T) {
 	}
 	if view := a.View().Content; strings.Contains(view, "Reading ") {
 		t.Errorf("still reading:\n%s", view)
+	}
+}
+
+// Why: is CloudFormation's reason for a failure or a rollback. A stack
+// that is only being updated has a reason too ("User Initiated"), which
+// says nothing wrong, so it does not show.
+func TestStackWhyOnlyWhenWrong(t *testing.T) {
+	rolled := ansi.Strip(demoService(t, "acme-dev", "ledger-api").View().Content)
+	if !strings.Contains(rolled, "Why: The following resource(s) failed to update") {
+		t.Errorf("a rolled back stack should say why:\n%s", rolled)
+	}
+	working := ansi.Strip(demoService(t, "acme-staging", "ledger-api").View().Content)
+	if strings.Contains(working, "User Initiated") {
+		t.Errorf("a stack being updated should not show a Why line:\n%s", working)
 	}
 }

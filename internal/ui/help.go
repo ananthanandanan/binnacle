@@ -79,7 +79,7 @@ var helpFor = map[screen][]helpKey{
 	screenTasks: {
 		{"↑ ↓  k j", "move between tasks"},
 		{"g  G", "first, last task"},
-		{"l", "read this task's logs (a stopped task: from start to stop)"},
+		{"l", "read this task's logs (a stopped task: a minute before it started to a minute after it stopped)"},
 		{"r", "read the tasks again from AWS"},
 		{"esc", "back to the Service screen"},
 		{"?", "show or hide this help"},
@@ -145,7 +145,7 @@ var helpFor = map[screen][]helpKey{
 		{"f", fmt.Sprintf("following on or off (reads new lines every %ds)", int(pollEvery.Seconds()))},
 		{"r", "show every line of the request on the picked line"},
 		{"[  ]", "shorter or longer time range (15m, 1h, 24h)"},
-		{"t", "same time in the next environment of this app (again: the one after)"},
+		{"t", "same time in another environment of this app (asks which, when there are several)"},
 		{"y", "copy the picked line"},
 		{"c", "copy the aws logs tail command"},
 		{"esc", "clear the request, then the filter, then go back"},
@@ -204,6 +204,11 @@ func (a App) updateHelp(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		a.help, a.marks = !a.help, false
 	case "m":
 		a.marks = !a.marks
+	case ":": // the footer offers it: close the help and open the palette
+		a.help, a.marks = false, false
+		if a.canPalette() {
+			a.pal = paletteView{open: true}
+		}
 	case "esc", "q":
 		if a.marks { // back to the keys
 			a.marks = false
