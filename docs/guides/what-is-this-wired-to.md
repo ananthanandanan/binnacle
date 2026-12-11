@@ -1,0 +1,97 @@
+# What is this service wired to?
+
+Use this before changing a service, a database, or a secret: to see what else uses it, and
+whether the secrets it reads really hold what it asks for.
+
+The example is `storefront-api` in the demo profile `acme-dev`.
+
+## 1. Open the service on a wide window
+
+The product's column shows on the left when the window is 100 columns or wider. It lists
+everything Binnacle found for the product, by environment: its services, its database, its files,
+logins, and sites, its stacks, and the secrets it reads.
+
+```text
+  / storefront               │ storefront-db-dev  DEV
+                             │ RDS database · instance
+  DEV                        │
+   ● api                 ecs │ Database
+   ● web          app runner │   Engine     postgres 16.4
+  ›  db                  rds │   Status     available
+     acme-images          s3 │   ...
+     login           cognito │
+   ● storefront        stack │ Used by
+     secrets               1 │   storefront-api · settings
+                             │   storefront-web · settings
+```
+
+## 2. Move through the column with `[` and `]`
+
+The right side follows the row you are on:
+
+- **A service** opens in place. `esc` still goes back to where you started.
+- **`db`** shows the database, and **how** each service is linked to it. `settings` means the
+  service's plain settings hold its address. The other ways are its own RDS secret, the same
+  CloudFormation stack, a stack export, or the stack that made a secret the service reads. No
+  secret value is read for any of them.
+- **A stack** shows its status, and why it failed if it did.
+- **`secrets`** lists the secrets the product's services read, with the keys each one asks for.
+  Names and keys only:
+
+```text
+                             │ Secrets read by storefront  DEV
+                             │ Names and keys only, from the services' settings. No value is read.
+                             │
+                             │   storefront/dev-Dv1a2B · Secrets Manager
+                             │     read by storefront-api, storefront-web · keys DB_PASSWORD, MAPS_API_KEY,
+                             │     LEDGER_SHARED_SECRET
+```
+
+`enter` on a `db`, stack, or `secrets` row opens its list, on that row.
+
+## 3. Check the secrets hold every key with `v`
+
+On the Service screen, `v` reads the secrets the service names, after you say `y`, and checks that
+every key it asks for is there. The question lists each secret and what AWS bills for reading it,
+about $0.05 per 10,000 reads. Values become fingerprints in memory and are dropped at once.
+
+## If you see `db?`
+
+`db?` means a service reads a database address from a secret, and Binnacle could not prove which
+database it is. It is not an error. On the row:
+
+```text
+  Database not found  NO ENV
+  These read a database's address from a secret:
+
+    reports · DATABASE_URL from reports/prod, key DATABASE_URL
+  ...
+  Named like this product, but nothing links it:
+    reports-db-old
+  It may be the one. :databases shows it.
+```
+
+Binnacle never reads a secret's value on its own, so a database and a secret made by hand leave
+nothing to follow. To link them, make them in one CloudFormation stack, or export the database
+from its stack and import it where the secret is made.
+
+## If you want the whole account
+
+- `:databases` lists every database, with the services that use each one and how that is known.
+- `:secrets` lists every secret name, and which services read it. Listing secrets is billed (about
+  $0.05 per 10,000 calls), so it asks first, once per profile and region.
+- `:stacks` lists every stack, worst first.
+
+`enter` on a database or secret opens the first service that uses it.
+
+## If a secret is shared
+
+`⚑ 2 services` on [Who changed what](who-changed-what.md) marks a secret that more than one
+service reads: a change to it reaches all of them. The secrets row and `:secrets` show which.
+
+## See also
+
+- [Service](../screens/service.md), [Stacks, databases, and secrets](../screens/lists.md),
+  [The Wiring check](../screens/wiring-check.md)
+- [Database links](../concepts/database-links.md),
+  [Secrets and fingerprints](../concepts/secrets-and-fingerprints.md)

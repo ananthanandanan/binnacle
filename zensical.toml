@@ -29,6 +29,16 @@ nav = [
     { "First run" = "start/first-run.md" },
     { "A 5-minute tour" = "start/tour.md" },
   ] },
+  { "Guides" = [
+    { "Why did my deploy fail?" = "guides/why-did-my-deploy-fail.md" },
+    { "Find errors in logs" = "guides/find-errors-in-logs.md" },
+    { "What is this wired to?" = "guides/what-is-this-wired-to.md" },
+    { "Is staging like production?" = "guides/is-staging-like-production.md" },
+    { "Who changed what?" = "guides/who-changed-what.md" },
+    { "What needs attention?" = "guides/what-needs-attention.md" },
+    { "A service is in the wrong environment" = "guides/wrong-environment.md" },
+    { "Move around fast" = "guides/move-around-fast.md" },
+  ] },
   { "Screens" = [
     { "Home" = "screens/home.md" },
     { "Service" = "screens/service.md" },
@@ -44,11 +54,26 @@ nav = [
     { "How services are sorted" = "screens/groups.md" },
     { "Palette and help" = "screens/palette-and-help.md" },
   ] },
+  { "How it works" = [
+    { "Products and environments" = "concepts/products-and-environments.md" },
+    { "Database links" = "concepts/database-links.md" },
+    { "Secrets and fingerprints" = "concepts/secrets-and-fingerprints.md" },
+    { "What costs money" = "concepts/costs.md" },
+    { "Read only" = "concepts/read-only.md" },
+    { "How fresh the data is" = "concepts/freshness.md" },
+  ] },
   { "Reference" = [
     { "All keys" = "reference/keys.md" },
     { "Glossary" = "reference/glossary.md" },
     { "Config file" = "config.md" },
     { "Permissions and costs" = "permissions.md" },
+    { "Flags and environment" = "reference/flags.md" },
+    { "FAQ" = "reference/faq.md" },
+  ] },
+  { "Develop" = [
+    { "Architecture" = "develop/architecture.md" },
+    { "Development" = "develop/development.md" },
+    { "Releases" = "develop/release.md" },
   ] },
 ]
 
