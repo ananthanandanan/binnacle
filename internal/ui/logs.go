@@ -78,6 +78,12 @@ type logView struct {
 	filtering bool   // typing into the filter
 	request   string // only lines of this request
 	note      string
+
+	// choose is the environments t offers, when more than one; choice is
+	// the one picked, and chooseAt the time to open them at.
+	choose   []acrossCol
+	choice   int
+	chooseAt time.Time
 }
 
 // logsMsg is the answer to a read, for one generation of the Logs screen.
@@ -264,6 +270,31 @@ func (a App) updateLogs(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	v := &a.logs
 	v.note = ""
 
+	// While choosing where t goes, keys pick an environment.
+	if v.choose != nil {
+		switch k := msg.String(); k {
+		case "up", "k":
+			v.choice = max(0, v.choice-1)
+		case "down", "j":
+			v.choice = min(len(v.choose)-1, v.choice+1)
+		case "enter":
+			c, at := v.choose[v.choice], v.chooseAt
+			v.choose = nil
+			return a.openTwinCol(c, at)
+		case "esc", "t":
+			v.choose = nil
+		case "q":
+			return a, tea.Quit
+		default:
+			if n := int(k[0] - '1'); len(k) == 1 && n >= 0 && n < len(v.choose) {
+				c, at := v.choose[n], v.chooseAt
+				v.choose = nil
+				return a.openTwinCol(c, at)
+			}
+		}
+		return a, nil
+	}
+
 	// While typing a filter, keys go into the filter.
 	if v.filtering {
 		switch msg.String() {
@@ -436,9 +467,14 @@ func (a App) logsBody() string {
 	facts = append(facts, count)
 	head := title + " · " + strings.Join(facts, " · ")
 
-	// The detail of the line under the cursor, then notes and keys.
+	// The detail of the line under the cursor, then notes and keys. While
+	// t asks where to go, the choice takes the detail's place.
 	var below []string
-	below = append(below, a.logDetail(lines, at, width)...)
+	if v.choose != nil {
+		below = append(below, a.chooseLines(width)...)
+	} else {
+		below = append(below, a.logDetail(lines, at, width)...)
+	}
 	if v.pollErr != nil {
 		below = append(below, a.colored(ansi.Truncate("Could not read new lines: "+firstLine(v.pollErr.Error()), width, "…"), colorBad))
 	}
@@ -447,7 +483,10 @@ func (a App) logsBody() string {
 	}
 	keys1 := "↑↓ move · / filter · f follow on/off · r same request · [ ] range"
 	keys2 := "t same time, other env · y copy line · c copy command · esc back · ? help"
-	if v.filtering {
+	switch {
+	case v.choose != nil:
+		keys1, keys2 = "↑↓ or 1-9 pick · enter open its logs · esc cancel", ""
+	case v.filtering:
 		keys1, keys2 = "type to filter · enter keep filter · esc clear", ""
 	}
 	below = append(below, "", hintStyle.Render(ansi.Truncate(keys1, width, "…")))

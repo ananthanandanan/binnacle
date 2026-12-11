@@ -649,11 +649,14 @@ func (a App) keyLines(width int) []string {
 		lines[0] = "  " + mark + " " + pad(s.Name, nameW) + "  " + strings.TrimLeft(lines[0], " ")
 		out = append(out, lines...)
 	}
+	// ✔ only when every key was found; otherwise the lines above say what
+	// is wrong, and the sum is plain.
 	all := fmt.Sprintf("%d of %s found", ok, count(len(a.svc.keys), "key"))
+	mark := " "
 	if ok == len(a.svc.keys) {
-		all = "all " + count(ok, "key") + " found"
+		all, mark = "all "+count(ok, "key")+" found", a.colored("✔", colorGood)
 	}
-	out = append(out, "  "+a.colored("✔", colorGood)+" "+all+" (read "+count(a.svc.read, "secret")+"; values are never shown)")
+	out = append(out, "  "+mark+" "+all+" (read "+count(a.svc.read, "secret")+"; values are never shown)")
 	return out
 }
 

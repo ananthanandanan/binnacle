@@ -330,10 +330,13 @@ func TestServiceKeys(t *testing.T) {
 
 	a, _ = press(t, a, runes("v"), runes("y"))
 	view = ansi.Strip(a.View().Content)
-	for _, want := range []string{"Secret keys", "✘ NEW_FEATURE_KEY  key not in ledger/staging →", "✔ 3 of 4 keys found"} {
+	for _, want := range []string{"Secret keys", "✘ NEW_FEATURE_KEY  key not in ledger/staging →", "  3 of 4 keys found"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("want %q in:\n%s", want, view)
 		}
+	}
+	if strings.Contains(view, "✔ 3 of 4") {
+		t.Error("a missing key is no ✔")
 	}
 	checkFits(t, "Service keys", a.View().Content)
 

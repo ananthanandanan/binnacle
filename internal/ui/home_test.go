@@ -168,3 +168,19 @@ func TestTopBarFitsNarrowScreen(t *testing.T) {
 		t.Errorf("top bar is %d wide: %q", w, bar)
 	}
 }
+
+func TestHomeRefreshRereadsDatabases(t *testing.T) {
+	// r on Home reads the databases and stacks again too, not only the
+	// services: the help says r asks AWS again.
+	a := demoHomeOf(t, "acme-main")
+	reads := 0
+	dbs := a.rf.dbs
+	a.rf.dbs = func(ctx context.Context, profile string) (inventory.DatabaseList, error) {
+		reads++
+		return dbs(ctx, profile)
+	}
+	a, _ = press(t, a, runes("r"))
+	if reads != 1 {
+		t.Errorf("r should read the databases again: %d reads", reads)
+	}
+}

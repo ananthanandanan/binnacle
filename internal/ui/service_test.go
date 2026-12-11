@@ -229,3 +229,28 @@ func TestNoDetailMeansNoAWSCall(t *testing.T) {
 		t.Errorf("want details turned off:\n%s", a.View().Content)
 	}
 }
+
+func TestServiceAnswerLandsWhileAway(t *testing.T) {
+	// Open a service, and press h before its details come back. The
+	// details must still land: esc from Who changed what comes back to a
+	// loaded Service screen, not "Reading…" for good.
+	a := demoHome(t, "acme-staging")
+	m, load := a.Update(enter) // the details are read by load, not run yet
+	a = m.(App)
+	if a.screen != screenService || !a.svc.loading {
+		t.Fatalf("should be loading the service: %v %v", a.screen, a.svc.loading)
+	}
+	m, _ = a.Update(runes("h"))
+	a = m.(App)
+	if a.screen != screenChanges {
+		t.Fatalf("h should open Who changed what, on %v", a.screen)
+	}
+	a = settle(a, load)
+	a, _ = press(t, a, esc)
+	if a.screen != screenService || a.svc.loading {
+		t.Fatalf("back on the Service screen it should be loaded: %v loading=%v", a.screen, a.svc.loading)
+	}
+	if view := a.View().Content; strings.Contains(view, "Reading ") {
+		t.Errorf("still reading:\n%s", view)
+	}
+}

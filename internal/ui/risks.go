@@ -428,10 +428,20 @@ func (a App) risksLines(width int) (body, below []string) {
 	}
 	below = append(below, hintStyle.Render(ansi.Truncate("$ "+a.risksCommands()[0]+" (c copies all)", width, "…")))
 	if len(v.list) == 0 {
+		checked := "Checked: databases open to the internet, not encrypted, stopped, or in one zone in production; failed stacks; secrets from another account; and image scans."
+		if len(v.problems) > 0 {
+			// Some reads failed: what they would have found is unknown,
+			// so this is no all-clear.
+			return []string{
+				a.colored("▲", colorWarn) + " Nothing found in what could be read, but some reads failed (below), so their risks are unknown.",
+				"",
+				hintStyle.Render(ansi.Wordwrap(checked, width, "")),
+			}, below
+		}
 		return []string{
 			a.colored("✔", colorGood) + " Nothing to fix found.",
 			"",
-			hintStyle.Render(ansi.Wordwrap("Checked: databases open to the internet or not encrypted, failed stacks, secrets from another account, and image scans.", width, "")),
+			hintStyle.Render(ansi.Wordwrap(checked, width, "")),
 		}, below
 	}
 	room := a.room(below) - 1 // the table header

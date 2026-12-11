@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ananthanandanan/binnacle/internal/inventory"
+	"github.com/ananthanandanan/binnacle/internal/settings"
 )
 
 // All data here is the demo's made-up data.
@@ -135,5 +137,31 @@ func TestAcrossColumns(t *testing.T) {
 	a, _ = press(t, a, tea.KeyPressMsg{Code: tea.KeyRight})
 	if a.across.first != 1 {
 		t.Errorf("→: first %d", a.across.first)
+	}
+}
+
+func TestAcrossDetailFollowsColumns(t *testing.T) {
+	// With more columns than the detail shows (6), ← → move the detail
+	// with the table: the later columns must be reachable there too.
+	var a App
+	for i := range 9 {
+		a.across.cols = append(a.across.cols, acrossCol{label: fmt.Sprintf("env%d", i+1)})
+	}
+	r := settings.Spread{Name: "APP_ENV", Cells: make([]*settings.Setting, 9), Groups: make([]int, 9)}
+	for i := range r.Groups {
+		r.Groups[i] = settings.NotSet
+	}
+	detail := func() string { return ansi.Strip(strings.Join(a.spreadDetail(r, 80), "\n")) }
+
+	if d := detail(); !strings.Contains(d, "env1") || strings.Contains(d, "env7") || !strings.Contains(d, "…and 3 more columns") {
+		t.Errorf("first: env1 to env6, then a note:\n%s", d)
+	}
+	a.across.first = 3
+	if d := detail(); !strings.Contains(d, "…3 columns before") || !strings.Contains(d, "env9") || strings.Contains(d, "env3 ") || strings.Contains(d, "more columns") {
+		t.Errorf("after → → →: env4 to env9:\n%s", d)
+	}
+	a.across.first = 8 // past what fits: the last six
+	if d := detail(); !strings.Contains(d, "env4") || !strings.Contains(d, "env9") {
+		t.Errorf("at the end: the last six:\n%s", d)
 	}
 }

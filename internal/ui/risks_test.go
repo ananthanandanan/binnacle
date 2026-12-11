@@ -109,3 +109,19 @@ func TestCostDenied(t *testing.T) {
 	}
 	checkFits(t, "cost denied", a.View().Content)
 }
+
+func TestRisksNoAllClearWhenReadsFailed(t *testing.T) {
+	// Nothing found and nothing failed: an all-clear. Nothing found but a
+	// read failed: no all-clear, since its risks are unknown.
+	a := openRisksOn(t, "acme-dev")
+	a = a.loadedRisks(risksMsg{gen: a.rk.gen})
+	if view := ansi.Strip(a.View().Content); !strings.Contains(view, "✔ Nothing to fix found.") {
+		t.Errorf("an empty, complete read is an all-clear:\n%s", view)
+	}
+	a = a.loadedRisks(risksMsg{gen: a.rk.gen, problems: []string{"databases: AccessDenied"}})
+	view := ansi.Strip(a.View().Content)
+	if strings.Contains(view, "✔") || !strings.Contains(view, "some reads failed") || !strings.Contains(view, "Could not read databases: AccessDenied") {
+		t.Errorf("failed reads are no all-clear:\n%s", view)
+	}
+	checkFits(t, "risks with failed reads", a.View().Content)
+}

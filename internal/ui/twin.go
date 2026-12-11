@@ -2,7 +2,10 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -62,20 +65,23 @@ func (a App) loadedTwin(msg twinMsg) (App, tea.Cmd) {
 	return a.openTwin(msg.cols, msg.anchor)
 }
 
-// openTwin opens the logs of the column after the one showing now, from
-// twinWindow before anchor to twinWindow after (but not past now). esc goes
-// back to the logs t was first pressed on.
+// openTwin offers the environments other than the ones showing now and
+// the one t started from: with one, it opens it; with more, the user picks
+// (chooseLines). esc from the opened logs goes back to the logs t was first
+// pressed on.
 func (a App) openTwin(cols []acrossCol, anchor time.Time) (App, tea.Cmd) {
 	v := a.logs
 	root := v
 	if v.prev != nil {
 		root = *v.prev
 	}
-	// The columns other than the one t started from.
 	var others []acrossCol
 	for _, c := range cols {
 		if c.profile == root.profileOr(a.profile.Name) && sameService(c.service, root.service) {
-			continue
+			continue // where t started: esc goes back there
+		}
+		if v.prev != nil && c.profile == v.profile && sameService(c.service, v.service) {
+			continue // showing now
 		}
 		others = append(others, c)
 	}
@@ -83,15 +89,38 @@ func (a App) openTwin(cols []acrossCol, anchor time.Time) (App, tea.Cmd) {
 		a.logs.note = "No other environment has " + root.service.Name + "."
 		return a, nil
 	}
-	next := 0
-	if v.prev != nil {
-		for i, c := range others {
-			if c.profile == v.profile && sameService(c.service, v.service) {
-				next = (i + 1) % len(others)
-			}
-		}
+	if len(others) == 1 {
+		return a.openTwinCol(others[0], anchor)
 	}
-	c := others[next]
+	a.logs.choose, a.logs.choice, a.logs.chooseAt = others, 0, anchor
+	return a, nil
+}
+
+// chooseLines ask which environment t opens.
+func (a App) chooseLines(width int) []string {
+	v := a.logs
+	out := []string{boldStyle.Render("Same time (" + v.chooseAt.Local().Format("15:04:05") + ") in which environment?")}
+	for i, c := range v.choose {
+		mark := "  "
+		if i == v.choice {
+			mark = a.colored("› ", colorAccent)
+		}
+		line := fmt.Sprintf("%s%d  %s", mark, i+1, c.label)
+		line += hintStyle.Render("  profile " + c.profile + " · " + c.service.Name)
+		out = append(out, ansi.Truncate(line, width, "…"))
+	}
+	return out
+}
+
+// openTwinCol opens c's logs from twinWindow before anchor to twinWindow
+// after (but not past now).
+func (a App) openTwinCol(c acrossCol, anchor time.Time) (App, tea.Cmd) {
+	v := a.logs
+	root := v
+	if v.prev != nil {
+		root = *v.prev
+	}
+	cols := v.twins
 	if len(c.detail.Logs) == 0 {
 		a.logs.note = "Binnacle cannot tell where " + c.service.Name + " in " + c.label + " writes its logs."
 		return a, nil

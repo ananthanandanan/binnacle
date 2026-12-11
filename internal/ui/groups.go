@@ -113,6 +113,13 @@ func (a App) screenEnvs() []groups.Env {
 	case screenPicker:
 		return nil
 	case screenService, screenLogs, screenTasks, screenWatch:
+		if p, ok := a.logsElsewhere(); ok {
+			// Placed as that profile places it.
+			if e := groups.New(a.cfg, p.Name).PlaceItem(itemOf(a.logs.service)).Env; e.Name != "" {
+				return []groups.Env{e}
+			}
+			return nil
+		}
 		if e := a.placeOf(a.svc.target).Env; e.Name != "" {
 			return []groups.Env{e}
 		}

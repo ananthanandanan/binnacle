@@ -34,6 +34,7 @@ type servicesMsg struct {
 	region  string // the region picked with :region, if any
 	snap    inventory.Snapshot
 	err     error
+	fresh   bool // read for r: what is read after it skips the cache too
 }
 
 // reset clears the list, keeping how it is read.
@@ -54,7 +55,7 @@ func (h home) listCmd(pin regionPin, fresh bool) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 		defer cancel()
 		snap, err := list(cacheContext(ctx, fresh), profile)
-		return servicesMsg{profile: profile, region: region, snap: snap, err: err}
+		return servicesMsg{profile: profile, region: region, snap: snap, err: err, fresh: fresh}
 	}
 }
 

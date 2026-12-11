@@ -248,15 +248,18 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				a.home = a.home.useGrid(envs)
 				// The databases and stacks, for the grid's db parts and
-				// Needs attention. Free calls, once per profile and region.
-				return a.sideCmd(false)
+				// Needs attention: once per profile and region, and again
+				// on r.
+				return a.sideCmd(msg.fresh)
 			}
 		}
 		return a, nil
 
 	case detailMsg:
-		// Ignore an answer for a service that is no longer open.
-		if a.screen == screenService && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
+		// Ignore an answer for a service that is no longer open. It still
+		// counts while another screen opened from it shows (h, l, t, …):
+		// esc comes back to it, and it must not stay on "Reading…".
+		if a.svc.loading && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
 			a = a.loadedDetail(msg)
 		}
 		return a, nil
@@ -299,7 +302,7 @@ func (a App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 
 	case serviceSecretsMsg:
-		if a.screen == screenService && a.svc.waiting && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
+		if a.svc.waiting && msg.profile == a.profile.Name && sameService(msg.target, a.svc.target) {
 			a = a.loadedServiceSecrets(msg)
 		}
 		return a, nil
@@ -498,6 +501,20 @@ func (a App) content() string {
 	}
 }
 
+// logsElsewhere is the profile whose logs show, when t opened another
+// profile's logs.
+func (a App) logsElsewhere() (awsprofile.Profile, bool) {
+	if a.screen != screenLogs || a.logs.profile == "" || a.logs.profile == a.profile.Name {
+		return awsprofile.Profile{}, false
+	}
+	for _, p := range a.profiles() {
+		if p.Name == a.logs.profile {
+			return p, true
+		}
+	}
+	return awsprofile.Profile{Name: a.logs.profile}, true
+}
+
 // topBar is the line at the top of every screen. Once a profile is picked it
 // shows profile, account, and region, so nobody reads production thinking it
 // is staging.
@@ -509,7 +526,13 @@ func (a App) topBar() string {
 	// Longest first. On a narrow screen, use the first that fits, so the
 	// account and region are never cut off.
 	texts := []string{brand + " · no profile picked yet"}
-	if a.screen != screenPicker {
+	if p, ok := a.logsElsewhere(); ok {
+		// Logs from another profile (t): say whose they are, never the
+		// account of the profile Home is on.
+		labeled := "logs from profile " + p.Name + " · region " + regionText(p.Region) + " · Home is on " + a.profile.Name
+		texts = []string{brand + " · " + labeled, short + " · " + labeled,
+			short + " · logs from " + p.Name + " · " + regionText(p.Region)}
+	} else if a.screen != screenPicker {
 		account, region := a.accountText(), regionText(a.profile.Region)
 		labeled := "profile " + a.profile.Name + " · account " + account + " · region " + region
 		bare := labeled // without "binnacle", but never without DEMO

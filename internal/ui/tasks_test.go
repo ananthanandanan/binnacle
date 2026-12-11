@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ananthanandanan/binnacle/internal/inventory"
@@ -107,44 +109,67 @@ func TestTwinLogs(t *testing.T) {
 	a, _ = press(t, a, runes("k"), runes("k"))
 	lines := a.logs.visibleLogs()
 	anchor := lines[a.logs.cursorAt(lines)].At
+	at := anchor.Local().Format("15:04:05")
 
+	// t finds the app in four other places, so it asks which: it does not
+	// go to the first profile in the list on its own.
 	a, _ = press(t, a, runes("t"))
-	v := a.logs
 	view := ansi.Strip(a.View().Content)
-	if v.profile != "acme-dev" || v.prev == nil || !v.fixed() || !v.anchor.Equal(anchor) ||
-		!strings.Contains(view, "acme-dev at "+anchor.Local().Format("15:04:05")) {
-		t.Fatalf("t should open acme-dev at the same time:\n%s", view)
+	if len(a.logs.choose) != 4 || a.logs.profile != "" || !strings.Contains(view, "Same time ("+at+") in which environment?") {
+		t.Fatalf("t should ask where to go:\n%s", view)
 	}
-	if cmds := a.logCommands(); !strings.Contains(cmds[0], "--profile acme-dev") {
-		t.Errorf("the command should use acme-dev: %q", cmds)
+	for _, want := range []string{"1  acme-dev", "2  acme-prod", "profile acme-main", "1-9 pick"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("the choice should show %q:\n%s", want, view)
+		}
+	}
+	checkFits(t, "choosing", a.View().Content)
+	// esc cancels, and nothing opens.
+	if a, _ = press(t, a, esc); a.logs.choose != nil || a.logs.prev != nil {
+		t.Fatal("esc should cancel the choice")
+	}
+
+	// ↓ and enter open the second: acme-prod, at the same time.
+	a, _ = press(t, a, runes("t"), runes("j"), enter)
+	v := a.logs
+	view = ansi.Strip(a.View().Content)
+	if v.profile != "acme-prod" || v.prev == nil || !v.fixed() || !v.anchor.Equal(anchor) ||
+		!strings.Contains(view, "at "+at) {
+		t.Fatalf("enter should open acme-prod at the same time:\n%s", view)
+	}
+	if cmds := a.logCommands(); !strings.Contains(cmds[0], "--profile acme-prod") {
+		t.Errorf("the command should use acme-prod: %q", cmds)
+	}
+	// The top bar says whose logs these are, and their environment.
+	if bar := topLine(a); !strings.Contains(bar, "logs from acme-prod · eu-west-1") ||
+		!strings.Contains(bar, "PRODUCTION") || strings.Contains(bar, "STAGING") {
+		t.Errorf("the top bar should name acme-prod and production: %q", bar)
+	}
+	m, _ := a.Update(tea.WindowSizeMsg{Width: 140, Height: 24})
+	if bar := topLine(m.(App)); !strings.Contains(bar, "logs from profile acme-prod · region eu-west-1 · Home is on acme-staging") {
+		t.Errorf("a wide top bar should say it all: %q", bar)
 	}
 	checkFits(t, "twin logs", a.View().Content)
 
-	// t again goes to the next one, then round.
+	// t from there offers the others (not staging, where t started, nor
+	// prod, showing now); a number opens one at once.
 	a, _ = press(t, a, runes("t"))
-	if a.logs.profile != "acme-prod" {
-		t.Errorf("second t should open acme-prod, got %q", a.logs.profile)
+	if len(a.logs.choose) != 3 {
+		t.Fatalf("t again should offer 3, got %d", len(a.logs.choose))
 	}
-	// acme-main holds the same app as storefront-staging-api.
-	a, _ = press(t, a, runes("t"))
-	if a.logs.profile != "acme-main" {
-		t.Errorf("third t should open acme-main, got %q", a.logs.profile)
-	}
-	// It holds it twice, staging and production, so t stays there once
-	// more, then goes round.
-	a, _ = press(t, a, runes("t"))
-	if a.logs.profile != "acme-main" {
-		t.Errorf("fourth t should open acme-main's other one, got %q", a.logs.profile)
-	}
-	a, _ = press(t, a, runes("t"))
-	if a.logs.profile != "acme-dev" {
-		t.Errorf("fifth t should go round to acme-dev, got %q", a.logs.profile)
+	a, _ = press(t, a, runes("1"))
+	if a.logs.profile != "acme-dev" || a.logs.choose != nil {
+		t.Errorf("1 should open acme-dev, got %q", a.logs.profile)
 	}
 
-	// esc goes back to staging's logs, following again.
+	// esc goes back to staging's logs, following again, and the top bar
+	// is acme-staging's again.
 	a, cmd := press(t, a, esc)
 	if a.screen != screenLogs || a.logs.profile != "" || a.logs.prev != nil || !a.logs.follow || cmd == nil {
 		t.Errorf("esc should go back to the first logs, following: %+v", a.logs.profile)
+	}
+	if bar := topLine(a); !strings.Contains(bar, "profile acme-staging") || strings.Contains(bar, "logs from") {
+		t.Errorf("back on staging's logs, the bar should be acme-staging's: %q", bar)
 	}
 }
 

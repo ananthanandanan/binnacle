@@ -497,12 +497,18 @@ func (a App) spreadDetail(r settings.Spread, width int) []string {
 	}
 	labelW = min(labelW, 20)
 	out := []string{boldStyle.Render(ansi.Truncate(r.Name, width, "…"))}
+	// At most 6 columns, starting from the table's first: ←→ moves both.
 	const most = 6
-	for c, col := range v.cols {
-		if c == most && len(v.cols) > most+1 {
-			out = append(out, hintStyle.Render(fmt.Sprintf("  …and %d more columns (←→ to move)", len(v.cols)-most)))
-			break
-		}
+	start, end := 0, len(v.cols)
+	if len(v.cols) > most+1 {
+		start = min(v.first, len(v.cols)-most)
+		end = start + most
+	}
+	if start > 0 {
+		out = append(out, hintStyle.Render(fmt.Sprintf("  …%d columns before (← to move)", start)))
+	}
+	for c := start; c < end; c++ {
+		col := v.cols[c]
 		s := r.Cells[c]
 		var text string
 		switch {
@@ -535,6 +541,9 @@ func (a App) spreadDetail(r settings.Spread, width int) []string {
 		lines := wrap(text, width, strings.Repeat(" ", ansi.StringWidth(prefix)), lipgloss.NewStyle())
 		lines[0] = prefix + strings.TrimLeft(lines[0], " ")
 		out = append(out, lines...)
+	}
+	if end < len(v.cols) {
+		out = append(out, hintStyle.Render(fmt.Sprintf("  …and %d more columns (→ to move)", len(v.cols)-end)))
 	}
 	return out
 }
