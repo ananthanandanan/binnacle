@@ -1,0 +1,44 @@
+# Builds the release binaries when a version tag (like v0.1.0) is pushed.
+# Run by .github/workflows/release.yml; CI runs `goreleaser check` on it.
+# Docs: https://goreleaser.com/customization/
+version: 2
+
+builds:
+  - env:
+      - CGO_ENABLED=0 # one static binary, no C
+    goos: [darwin, linux]
+    goarch: [arm64, amd64]
+    flags:
+      - -trimpath
+    # -s -w leave out debug data. The -X values are what --version prints
+    # (see version.go). The commit's date, not the build's, so the same
+    # commit always builds the same binary.
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.ShortCommit}} -X main.date={{.CommitDate}}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  # A tag like v0.1.0-rc.1 makes a pre-release, not shown as "Latest".
+  prerelease: auto
+
+changelog:
+  sort: asc
+  groups:
+    - title: Added
+      regexp: '^(Add|Show|Link|Guess|Pick|Say|Sort)\b'
+      order: 0
+    - title: Fixed
+      regexp: '^Fix\b'
+      order: 1
+    - title: Build and CI
+      regexp: '^(CI:|Run the macOS)'
+      order: 2
+    - title: Other
+      order: 999

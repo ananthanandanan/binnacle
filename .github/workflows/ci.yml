@@ -45,6 +45,13 @@ jobs:
           go build -trimpath -ldflags "-s -w -X main.version=v0.0.0-ci -X main.commit=$GITHUB_SHA" -o "$RUNNER_TEMP/binnacle" .
           "$RUNNER_TEMP/binnacle" --version | grep "^binnacle v0.0.0-ci (commit ${GITHUB_SHA:0:7}[,)]"
 
+      # A broken release config fails here, not on the day of a release.
+      - name: Check the release config
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: check
+
       # Both Mac builds compile, whether or not a Mac runner is free.
       - name: Build for macOS (arm64 and amd64)
         run: |

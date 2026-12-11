@@ -1,0 +1,35 @@
+# Makes a GitHub Release when a version tag (like v0.1.0) is pushed:
+# GoReleaser builds macOS and Linux binaries (see .goreleaser.yaml),
+# packs them, writes checksums.txt and a changelog, and uploads them.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# The only workflow that may write: to make the Release. Nothing else.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the changelog needs the history
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: go test ./...
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

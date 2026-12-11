@@ -49,3 +49,6 @@ turns off the guess that plain names are production. Next: the release and docs 
 - Build: `go build` gives one binary. Cross-builds for macOS (arm64, amd64) and Linux.
 - Release builds: `go build -trimpath -ldflags "-s -w -X main.version=vX.Y.Z -X main.commit=SHA
   -X main.date=YYYY-MM-DD"`. Without `-X`, `--version` reads Go's build info (`version.go`).
+- Releases: pushing a tag like `v0.1.0` runs `.github/workflows/release.yml`, which runs GoReleaser
+  (`.goreleaser.yaml`): macOS and Linux, arm64 and amd64, `.tar.gz`, `checksums.txt`, changelog.
+  A tag with a suffix (`v0.1.0-rc.1`) makes a pre-release. Tags are pushed only when the owner asks.
