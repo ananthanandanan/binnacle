@@ -41,6 +41,9 @@ These rules apply to everyone who changes the code, human or AI agent.
 - `internal/settings`, `internal/secrets`: the Settings diff and the Wiring check.
 - `internal/logs`, `internal/changes`, `internal/risks`, `internal/cost`: their screens' AWS reads.
 - `internal/demo`: the made-up data behind `--demo` and most UI tests.
+- `docs/`: the user docs site (Zensical, `zensical.toml`, published to GitHub Pages by
+  `.github/workflows/docs.yml`). `docs/design.md` and `docs/mockups.html` are for developers and
+  are left out of the site.
 
 ## Before you finish
 
@@ -48,7 +51,9 @@ These rules apply to everyone who changes the code, human or AI agent.
 - A UI change has a test (see `internal/ui/*_test.go`: `press`, `checkFits` for 80×24), and you ran
   it in `go run . --demo`.
 - A fix comes with a test that fails without it.
-- Any doc your change makes wrong is fixed in the same commit.
+- Any doc your change makes wrong is fixed in the same commit. If you changed `docs/`, the site
+  builds with no warnings: `docker run --rm -v "$PWD":/docs zensical/zensical:0.1.6 build --clean
+  --strict` (or `pip install zensical==0.1.6`, then `zensical build --clean --strict`).
 - Nothing from a real AWS account is in the diff.
 
 ## Working in this repo

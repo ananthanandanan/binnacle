@@ -10,6 +10,9 @@ long AWS CLI commands or walls of JSON.
 > watch (ECS), the stacks, databases, and secret names lists, Who changed what (CloudTrail), and
 > Risks and cost work.
 
+**Docs:** [ananthanandanan.github.io/binnacle](https://ananthanandanan.github.io/binnacle/): install, a
+5-minute tour, and every AWS call it makes.
+
 ## What it will do
 
 - List your AWS profiles (SSO included) and show the profile, account, and region on every screen.

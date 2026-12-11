@@ -12,3 +12,6 @@
 .DS_Store
 .idea/
 .vscode/
+
+# The docs site, built by zensical
+/site/
