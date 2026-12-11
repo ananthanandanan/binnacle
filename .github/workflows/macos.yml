@@ -1,12 +1,13 @@
-# Runs the tests on a real Mac. Apart from CI on purpose: a Mac runner is
-# not always free, and a run that waits and is cancelled here does not
-# mark the commit as failing. CI (ci.yml) cross-builds for macOS anyway.
+# Runs the tests on a real Mac, once a week and on demand (Actions tab →
+# macOS → Run workflow). Not on every push: a Mac runner is often not free,
+# and a run that never gets one shows as failed on the commit. CI (ci.yml)
+# cross-builds for both Macs on every push.
 name: macOS
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
+  workflow_dispatch:
 
 permissions:
   contents: read
