@@ -2,17 +2,23 @@ name: Docs
 
 # Builds the docs site from docs/ with Zensical. A broken link or a missing
 # page fails the build (--strict). Pushes to main also publish it on GitHub
-# Pages; pull requests only build it.
+# Pages; pull requests only build it. The README's badges are made here too
+# (.github/badges.py), so the site is published again whenever CI or a
+# release finishes on main, to keep them current.
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "zensical.toml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "zensical.toml", ".github/workflows/docs.yml", ".github/badges.py"]
   pull_request:
-    paths: ["docs/**", "zensical.toml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "zensical.toml", ".github/workflows/docs.yml", ".github/badges.py"]
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read # the badges read the latest CI run
 
 concurrency:
   group: docs-${{ github.ref }}
@@ -20,6 +26,12 @@ concurrency:
 
 jobs:
   build:
+    # After CI or Release: only for CI on main and for releases (tags),
+    # never for runs on pull requests.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       (github.event.workflow_run.head_branch == 'main' || github.event.workflow_run.name == 'Release'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,6 +41,10 @@ jobs:
       # Pinned: Zensical is young (0.1.x), so a new version is a choice, not a surprise.
       - run: pip install zensical==0.1.6
       - run: zensical build --clean --strict
+      # The README's badges: the latest release, the build on main, and more.
+      - run: python3 .github/badges.py site/badges
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:

@@ -4,15 +4,27 @@
 
 <h1 align="center">Binnacle</h1>
 
-<p align="center">A read-only terminal app for looking at an AWS account at a glance.</p>
+<p align="center">A read-only terminal app for looking at an AWS account at a glance.<br>
+Services, deploys, logs, settings, and who changed what, without the AWS console.</p>
 
-![Binnacle's demo: Home with each product by environment, a service, its logs, and staging next to production](docs/assets/demo.gif)
+<p align="center">
+  <a href="https://ananthanandanan.github.io/binnacle/"><b>Docs</b></a> ·
+  <a href="https://ananthanandanan.github.io/binnacle/start/install/"><b>Install</b></a> ·
+  <a href="https://ananthanandanan.github.io/binnacle/start/tour/"><b>Tour</b></a> ·
+  <a href="https://ananthanandanan.github.io/binnacle/guides/why-did-my-deploy-fail/"><b>Guides</b></a> ·
+  <a href="https://github.com/ananthanandanan/binnacle/discussions"><b>Discussions</b></a>
+</p>
+
+<!-- The status bar: pieces made by .github/badges.py, kept on one line so they touch. -->
+<p align="center"><a href="https://ananthanandanan.github.io/binnacle/"><img src="https://ananthanandanan.github.io/binnacle/badges/name.svg" alt="binnacle" height="24"></a><a href="https://github.com/ananthanandanan/binnacle/releases/latest"><img src="https://ananthanandanan.github.io/binnacle/badges/release.svg" alt="Latest release" height="24"></a><a href="go.mod"><img src="https://ananthanandanan.github.io/binnacle/badges/go.svg" alt="Go version" height="24"></a><a href="LICENSE"><img src="https://ananthanandanan.github.io/binnacle/badges/license.svg" alt="License" height="24"></a><a href="https://ananthanandanan.github.io/binnacle/start/install/"><img src="https://ananthanandanan.github.io/binnacle/badges/platform.svg" alt="macOS and Linux" height="24"></a><a href="https://github.com/ananthanandanan/binnacle/actions/workflows/ci.yml"><img src="https://ananthanandanan.github.io/binnacle/badges/build.svg" alt="Build status" height="24"></a><a href="https://github.com/ananthanandanan/homebrew-tap"><img src="https://ananthanandanan.github.io/binnacle/badges/brew.svg" alt="Homebrew tap" height="24"></a></p>
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="Binnacle's demo: Home with each product by environment, a service, its logs, and staging next to production">
+</p>
 
 A binnacle is the stand in front of a ship's wheel that holds the compass. Binnacle does the same
 for AWS: pick a profile, see your services, and check their status, logs, and settings without
-long AWS CLI commands or walls of JSON.
-
-**Docs:** [ananthanandanan.github.io/binnacle](https://ananthanandanan.github.io/binnacle/)
+long AWS CLI commands or walls of JSON. One Go binary: no AWS CLI, no runtime, no telemetry.
 
 ## What it answers
 

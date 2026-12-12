@@ -6,10 +6,16 @@
 Output docs/assets/demo.gif
 
 Set Shell bash
+Set Theme "GruvboxDark"
 Set FontSize 15
-Set Width 1300
-Set Height 760
-Set Padding 16
+Set Width 1440
+Set Height 880
+Set Padding 18
+# A window with a title bar on the cream and sunset background (demo-bg.svg)
+Set Margin 56
+Set MarginFill "docs/assets/demo-bg.png"
+Set WindowBar Colorful
+Set BorderRadius 12
 Set TypingSpeed 70ms
 
 Hide

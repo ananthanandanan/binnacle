@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 880" width="1440" height="880">
+  <defs>
+    <linearGradient id="page" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf4e4"/><stop offset="1" stop-color="#efe0c0"/></linearGradient>
+  </defs>
+  <rect width="1440" height="880" fill="url(#page)"/>
+  <g transform="rotate(-24 720 440)">
+    <rect x="-400" y="380" width="2400" height="44" fill="#f2b33d"/>
+    <rect x="-400" y="424" width="2400" height="44" fill="#ee8a2f"/>
+    <rect x="-400" y="468" width="2400" height="44" fill="#d9592a"/>
+    <rect x="-400" y="512" width="2400" height="44" fill="#a8371f"/>
+  </g>
+</svg>
