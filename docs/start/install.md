@@ -46,14 +46,24 @@ tar -xzf "$FILE" binnacle
 sudo mv binnacle /usr/local/bin/
 ```
 
-!!! warning "macOS says the developer cannot be verified"
+!!! warning "macOS says binnacle was Not Opened"
 
-    The release binaries are not signed by Apple. If you downloaded the file with a browser, macOS
-    may refuse to run it. Clear the download mark once, then it runs:
+    The release binaries are not signed by Apple. If you downloaded the archive with a browser,
+    macOS refuses to run `binnacle` the first time, with a window like this:
+
+    > **"binnacle" Not Opened.** Apple could not verify "binnacle" is free of malware that may
+    > harm your Mac or compromise your privacy.
+
+    Older macOS versions say *the developer cannot be verified* instead. Click **Done**, not
+    **Move to Bin**, which deletes the file. Then clear the download mark once, on the file where
+    it is:
 
     ```bash
-    xattr -d com.apple.quarantine /usr/local/bin/binnacle
+    xattr -d com.apple.quarantine ./binnacle
     ```
+
+    Or, without a terminal: open **System Settings → Privacy & Security**, scroll to the line about
+    `binnacle`, and click **Open Anyway**.
 
     Files downloaded with `curl` or `go install` do not get this mark.
 
