@@ -3,11 +3,6 @@
 Binnacle is one binary for macOS and Linux, on Apple silicon, Intel, and ARM. It needs nothing
 else: no AWS CLI, no runtime. It reads the AWS profiles you already have.
 
-!!! note "No release yet"
-
-    The first release, v0.1.0, is not out yet. Until it is, install with `go install` or build
-    from source. Downloads and Homebrew follow with the release.
-
 ## With Go
 
 You need [Go](https://go.dev/dl/) 1.27 or newer.
@@ -59,7 +54,7 @@ sudo mv binnacle /usr/local/bin/
     it is:
 
     ```bash
-    xattr -d com.apple.quarantine ./binnacle
+    xattr -d com.apple.quarantine /usr/local/bin/binnacle   # or ./binnacle, before you move it
     ```
 
     Or, without a terminal: open **System Settings → Privacy & Security**, scroll to the line about
@@ -89,7 +84,7 @@ binnacle --version     # binnacle v0.1.0 (commit 1a2b3c4, 2026-12-11)
 binnacle --demo        # made-up data, no AWS calls
 ```
 
-A build from `go install` before the first release, or from source without a version, says
-`binnacle dev`; a build from a git checkout adds its commit.
+A build from `go install` says the version only, like `binnacle v0.1.0`. A build from source says
+`binnacle dev`, with the commit when it comes from a git checkout.
 
 Next: [First run](first-run.md).
