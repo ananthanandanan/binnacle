@@ -23,6 +23,7 @@ wrong. The table says which change touches which doc.
 | `config.md` | `.binnacle.yaml` | `internal/groups/config.go`, `internal/groups` |
 | `permissions.md` | every AWS call, the IAM policy, costs | any AWS call: `permissions_test.go` fails until it is listed |
 | `develop/*.md` | architecture, development, release | package layout, checks in `AGENTS.md`, release workflow |
+| `assets/demo.gif` | the GIF at the top of the repo's README | the picker, Home's grid, Service, Logs, or Every environment: record it again with `assets/demo.tape` (the steps are at its top) |
 | `design.md`, `mockups.html` | the design and roadmap (not on the site) | plans |
 
 ## Checks
