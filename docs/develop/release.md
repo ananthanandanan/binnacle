@@ -42,11 +42,13 @@ GoReleaser sorts commits by the first word of their message:
 | --- | --- |
 | Added | `Add`, `Show`, `Link`, `Guess`, `Pick`, `Say`, `Sort` |
 | Fixed | `Fix` |
+| Docs | `Docs`, `docs`, `docgen`, `README`, `Explain`, `Permissions page` |
 | Build and CI | `CI:`, `Run the macOS` |
 | Other | anything else |
 
 So a commit message that says what it does, like `Add a filter to :stacks`, lands in the right
-place.
+place. Commits about the mockups, the design doc, or next steps are notes for the maintainer and
+are left out. Each line starts with the commit's short ID, which GitHub links.
 
 ## Checklist
 

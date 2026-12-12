@@ -14,7 +14,7 @@ builds:
     # (see version.go). The commit's date, not the build's, so the same
     # commit always builds the same binary.
     ldflags:
-      - -s -w -X main.version={{.Version}} -X main.commit={{.ShortCommit}} -X main.date={{.CommitDate}}
+      - -s -w -X main.version={{.Tag}} -X main.commit={{.ShortCommit}} -X main.date={{.CommitDate}}
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
@@ -30,6 +30,13 @@ release:
 
 changelog:
   sort: asc
+  abbrev: 7 # short commit IDs; GitHub links them
+  filters:
+    # Notes for the maintainer, not changes to Binnacle.
+    exclude:
+      - '(?i)mockups'
+      - '(?i)design doc'
+      - '^Set the next steps'
   groups:
     - title: Added
       regexp: '^(Add|Show|Link|Guess|Pick|Say|Sort)\b'
@@ -37,8 +44,11 @@ changelog:
     - title: Fixed
       regexp: '^Fix\b'
       order: 1
+    - title: Docs
+      regexp: '^(Docs|docs|docgen|README|Explain|Permissions page)\b'
+      order: 2
     - title: Build and CI
       regexp: '^(CI:|Run the macOS)'
-      order: 2
+      order: 3
     - title: Other
       order: 999
