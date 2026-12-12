@@ -1,6 +1,10 @@
-# Binnacle
+<p align="center">
+  <img src="docs/assets/logo.svg" width="120" alt="Binnacle logo: a compass needle on a cream tile">
+</p>
 
-A read-only terminal app for looking at an AWS account at a glance.
+<h1 align="center">Binnacle</h1>
+
+<p align="center">A read-only terminal app for looking at an AWS account at a glance.</p>
 
 ![Binnacle's demo: Home with each product by environment, a service, its logs, and staging next to production](docs/assets/demo.gif)
 

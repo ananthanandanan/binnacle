@@ -24,6 +24,7 @@ wrong. The table says which change touches which doc.
 | `permissions.md` | every AWS call, the IAM policy, costs | any AWS call: `permissions_test.go` fails until it is listed |
 | `develop/*.md` | architecture, development, release | package layout, checks in `AGENTS.md`, release workflow |
 | `assets/demo.gif` | the GIF at the top of the repo's README | the picker, Home's grid, Service, Logs, or Every environment: record it again with `assets/demo.tape` (the steps are at its top) |
+| `assets/logo.svg`, `logo.png`, `favicon.png`, `social-preview.*` | the logo, the site's icon, and GitHub's link preview | the logo: render the PNGs again from the SVGs (`social-preview.svg` says how) |
 | `design.md`, `mockups.html` | the design and roadmap (not on the site) | plans |
 
 ## Checks

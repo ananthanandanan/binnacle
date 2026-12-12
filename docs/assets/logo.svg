@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Binnacle</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6ecd6"/><stop offset="1" stop-color="#e9d9b8"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#8a5a2b" stop-opacity=".25"/></linearGradient>
+    <clipPath id="north"><path d="M256 92 L310 240 L202 240 Z"/></clipPath>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <rect x="17" y="17" width="478" height="478" rx="111" fill="none" stroke="url(#edge)" stroke-width="2"/>
+  <g transform="rotate(40 256 256)">
+    <g clip-path="url(#north)">
+      <rect x="190" y="80" width="140" height="56" fill="#f2b33d"/>
+      <rect x="190" y="136" width="140" height="36" fill="#ee8a2f"/>
+      <rect x="190" y="172" width="140" height="34" fill="#d9592a"/>
+      <rect x="190" y="206" width="140" height="40" fill="#a8371f"/>
+    </g>
+    <path d="M256 420 L310 272 L202 272 Z" fill="#3b2a22"/>
+    <path d="M256 420 L256 272 L202 272 Z" fill="#fff" opacity=".10"/>
+  </g>
+</svg>
