@@ -51,7 +51,9 @@ The address is in plain text, so Binnacle matches it against each database's add
 
 ## 2. The database's own RDS secret
 
-RDS can keep a database's password in a secret of its own, named like `rds!db-1a2b3c4d`.
+With **Manage master credentials in AWS Secrets Manager** turned on, RDS keeps the database's
+password in a secret of its own, named like `rds!db-1a2b3c4d`. RDS says which secret that is when
+Binnacle reads the database. The service's task definition names the same secret:
 
 ```yaml
 secrets:
@@ -59,8 +61,9 @@ secrets:
     valueFrom: arn:aws:secretsmanager:eu-west-1:123456789012:secret:rds!db-1a2b3c4d-AbCdEf
 ```
 
-RDS says which secret is the database's, and the service's settings say it reads that one. Two
-locker numbers match. Nothing is opened.
+Two locker numbers match, so the service uses that database. Nothing is opened. If your team keeps
+the password in a secret of its own, like `ledger/staging`, RDS does not know that secret, and one
+of the stack kinds below has to find the link.
 
 ## 3. One stack made both
 

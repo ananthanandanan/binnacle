@@ -52,17 +52,21 @@ under `tags:` in `.binnacle.yaml`.
 
 ## 4. Or fix it in `.binnacle.yaml`
 
-Put the file next to your team's code, or in your home folder. For example, to name your own
-production word and tag key:
+Put the file next to your team's code, or in your home folder. For example, a team that calls
+production **live**, and tags its resources `deploy-env = live` instead of `Environment = live`:
 
 ```yaml
 environments:
-  - name: live
-    production: true
-    words: [prod]
+  - name: live          # an environment called live
+    production: true    # it is production: shown in red
+    words: [prod]       # a name with prod in it means live too
 tags:
-  environment: [deploy-env]
+  environment: [deploy-env]   # the tag called deploy-env holds the environment
 ```
+
+`deploy-env` is an example: put your own tag's name there. You need the `tags:` line only when the
+tag is not called `Environment`, `Env`, or `Stage`. With this file, `storefront-live-api` and
+`storefront-prod-api` both sort into **live**, in red.
 
 Run `binnacle` again, then check with `:groups`. A key Binnacle does not know is an error, so a
 typo never passes silently. Every key and scenario is in the [config file](../config.md) page.
@@ -99,8 +103,16 @@ the name.
 
 ## If two services should be one product
 
-Their names do not share a first word. List them under `products:` with their words. See
-[the keys](../config.md#the-keys).
+A product is what is left of a name once the environment and part words are taken out, so
+`storefront-api` and `shop-web` are two products, `storefront` and `shop`. To make them one, name the product and list the other word for it:
+
+```yaml
+products:
+  - name: storefront
+    words: [shop]       # shop-web is part of storefront too
+```
+
+See [the keys](../config.md#the-keys).
 
 ## See also
 

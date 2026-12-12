@@ -78,16 +78,36 @@ in two columns, as staging does here. `v` works here too.
 
 ## If a setting has another name on the other side
 
-Shared secrets often do: Storefront's `LEDGER_SHARED_SECRET` is Ledger's
-`STOREFRONT_SHARED_SECRET`. Binnacle pairs them when it knows their values are equal (`↔ other name`): for a secret, after
-`v`.
-To pair two by hand, press `m` on one and pick the other. After `v`, a pair whose values differ
-shows `✘ should match`. `m` again unlinks.
+This happens when you compare two services that talk to each other. Storefront and Ledger share a
+password, and each names it after the other side:
+
+```text
+Storefront:  LEDGER_SHARED_SECRET
+Ledger:      STOREFRONT_SHARED_SECRET
+```
+
+The diff lines settings up by name, so the two land on different rows, and each looks missing on
+the other side.
+
+- **Binnacle pairs them when the values are equal.** After `v` has read the secrets, the row says
+  `↔ STOREFRONT_SHARED_SECRET on the right`: the same value under another name. It pairs only
+  secrets and values that look secret. Plain values like `true` or `8080` would match all over.
+- **Pair them by hand when they differ.** Press `m` on one row and pick the other. Now Binnacle
+  knows the two should be equal. After `v`, a pair whose values differ shows `✘ should match`:
+  someone changed the password on one side only, and calls between the two will fail. `m` on the
+  pair again unlinks it.
 
 ## If the right service is not offered
 
-The pick screen lists the services of one profile at a time: `tab` for the next one, `/` to
-filter. `p` on the Settings diff picks again, and `esc` from there goes back to the diff you had.
+The pick screen, after `d`, lists the services of one profile at a time. So when you compare
+`storefront-staging-api` in `acme-staging` with production, the production service is in
+`acme-prod`, and not in the first list.
+
+- `tab` shows the next profile's services. Press it until you reach `acme-prod`.
+- `/` filters the list by part of a name.
+
+Picked the wrong one? `p` on the Settings diff opens the pick screen again. `esc` there goes back
+to the diff you had.
 
 ## If `e` misses an environment
 

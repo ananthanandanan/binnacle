@@ -7,8 +7,9 @@ The examples are from the demo profiles `acme-main` and `acme-dev`.
 
 ## 1. Read Needs attention on Home
 
-Pick a profile. Below the services, **Needs attention** lists what is wrong, worst first. On a
-profile that holds more than one environment, like `acme-main`, it also lists the worst risks:
+Pick a profile. **Needs attention** lists what is wrong, worst first. It is below the services,
+or, on a window 120 columns or wider, to the right of the product grid. On a profile that holds
+more than one environment, like `acme-main`, it also lists the worst risks:
 
 ```text
   Needs attention

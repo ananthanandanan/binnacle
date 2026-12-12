@@ -51,9 +51,27 @@ The right side follows the row you are on:
 
 ## 3. Check the secrets hold every key with `v`
 
-On the Service screen, `v` reads the secrets the service names, after you say `y`, and checks that
-every key it asks for is there. The question lists each secret and what AWS bills for reading it,
-about $0.05 per 10,000 reads. Values become fingerprints in memory and are dropped at once.
+A service can take settings from a secret: its task definition says which secret, and which key
+in it.
+
+```text
+DB_PASSWORD  from secret ledger/staging, key DB_PASSWORD
+API_TOKEN    from secret ledger/staging, key API_TOKEN
+```
+
+If someone forgot to add `API_TOKEN` to `ledger/staging`, the service still asks for it, and its
+next task fails to start. The settings cannot show this: only the secret itself knows its keys, and
+Binnacle does not open a secret unless you ask.
+
+Press `v` on the Service screen to ask:
+
+1. Binnacle lists the secrets it would read, and what AWS bills for that: about $0.05 per 10,000
+   reads, so a fraction of a cent.
+2. Press `y`. Binnacle reads each secret and checks that every key the service asks for is there.
+   A key that is not shows as `✘ key missing`.
+3. No value is shown or kept. Each value becomes a short fingerprint in memory, and the value is
+   dropped at once. Equal values give equal fingerprints, so Binnacle can still say two values
+   match. See [secrets and fingerprints](../concepts/secrets-and-fingerprints.md).
 
 ## If you see `db?`
 
