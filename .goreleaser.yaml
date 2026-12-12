@@ -28,6 +28,34 @@ release:
   # A tag like v0.1.0-rc.1 makes a pre-release, not shown as "Latest".
   prerelease: auto
 
+# Homebrew: writes Casks/binnacle.rb to the tap repo, so that
+#   brew install ananthanandanan/tap/binnacle
+# installs the new version. The token (a repo secret) may write to the tap
+# only. Test tags like v0.1.0-rc.1 leave the tap alone.
+homebrew_casks:
+  - name: binnacle
+    binaries: [binnacle]
+    homepage: https://ananthanandanan.github.io/binnacle/
+    description: Read-only terminal app for looking at an AWS account at a glance
+    repository:
+      owner: ananthanandanan
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    commit_author:
+      name: Anantha Nandanan
+      email: 53400471+ananthanandanan@users.noreply.github.com
+    commit_msg_template: "binnacle {{ .Tag }}"
+    skip_upload: auto
+    # The binaries are not signed by Apple, so macOS would refuse to run
+    # one downloaded from the internet. Homebrew downloads it, so clear the
+    # download mark once it is installed.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/binnacle"]
+          end
+
 changelog:
   sort: asc
   abbrev: 7 # short commit IDs; GitHub links them

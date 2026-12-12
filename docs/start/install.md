@@ -3,6 +3,15 @@
 Binnacle is one binary for macOS and Linux, on Apple silicon, Intel, and ARM. It needs nothing
 else: no AWS CLI, no runtime. It reads the AWS profiles you already have.
 
+## With Homebrew (macOS)
+
+```bash
+brew install ananthanandanan/tap/binnacle
+```
+
+`brew upgrade binnacle` gets the next version. Homebrew clears the download mark that makes macOS
+refuse unsigned apps, so you don't see the warning below.
+
 ## With Go
 
 You need [Go](https://go.dev/dl/) 1.27 or newer.

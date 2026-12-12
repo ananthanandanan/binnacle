@@ -46,14 +46,15 @@ same data.
 ## Try it
 
 ```bash
-go install github.com/ananthanandanan/binnacle@latest
+brew install ananthanandanan/tap/binnacle              # macOS
+go install github.com/ananthanandanan/binnacle@latest  # or with Go 1.27 or newer
 binnacle --demo
 ```
 
 `--demo` shows made-up data and makes no AWS calls. Without it, Binnacle uses the profiles in
-`~/.aws/config`, SSO included. You need Go 1.27 or newer; you don't need the AWS CLI. Release
-binaries, building from source, and the macOS warning are on the
-[Install](https://ananthanandanan.github.io/binnacle/start/install/) page.
+`~/.aws/config`, SSO included. You don't need the AWS CLI. Release binaries, building from source,
+and the macOS warning are on the [Install](https://ananthanandanan.github.io/binnacle/start/install/)
+page.
 
 Then:
 

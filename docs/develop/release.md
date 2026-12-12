@@ -10,12 +10,26 @@ Pushing a tag like `v0.1.0` runs `.github/workflows/release.yml`. It runs the te
 - builds for macOS and Linux, on arm64 and amd64, as one static binary each;
 - packs each into `binnacle_VERSION_OS_ARCH.tar.gz`, like `binnacle_0.1.0_darwin_arm64.tar.gz`;
 - writes `checksums.txt`;
-- writes a changelog from the commit messages since the last tag;
-- makes a GitHub Release with all of them.
+- writes a changelog from the commit messages since the last release;
+- makes a GitHub Release with all of them;
+- writes `Casks/binnacle.rb` to the [Homebrew tap](https://github.com/ananthanandanan/homebrew-tap),
+  so `brew install ananthanandanan/tap/binnacle` gets the new version.
 
-A tag with a suffix, like `v0.1.0-rc.1`, makes a pre-release, not shown as Latest.
+A tag with a suffix, like `v0.1.0-rc.1`, is a test: a pre-release, not shown as Latest, and the
+tap is left alone. Test tags can stay. A release's changelog starts at the last release, not at
+a test tag (the step "Find the previous release" in the workflow).
 
 `go install github.com/ananthanandanan/binnacle@v0.1.0` works as soon as the tag is pushed.
+
+## The Homebrew tap
+
+The workflow writes to `ananthanandanan/homebrew-tap` with the repo secret `HOMEBREW_TAP_TOKEN`: a
+fine-grained token with Contents read and write on that repo only. The cask clears the macOS
+download mark after install (`xattr`), since the binaries are not signed by Apple.
+
+When the token expires, the release still happens on GitHub, but the run fails at the tap and
+Homebrew keeps the old version. Make a new token the same way and save it under the same name. The
+next release updates the tap.
 
 ## Versions
 
@@ -65,8 +79,9 @@ are left out. Each line starts with the commit's short ID, which GitHub links.
     ```
 
 6. Watch the Release run in the Actions tab. When it is done, check the Release page: four
-   `.tar.gz` files, `checksums.txt`, and the changelog.
-7. Download one and run `binnacle --version`. It says `binnacle v0.1.0 (commit ..., DATE)`.
+   `.tar.gz` files, `checksums.txt`, and the changelog. The tap has a commit `binnacle vX.Y.Z`.
+7. `brew upgrade binnacle` (or download one), then `binnacle --version`. It says
+   `binnacle v0.1.0 (commit ..., DATE)`.
 8. Edit the release notes if the changelog needs words.
 
 ## If a release goes wrong

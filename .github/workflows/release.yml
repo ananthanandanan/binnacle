@@ -27,9 +27,22 @@ jobs:
       - name: Test
         run: go test ./...
 
+      # A release's changelog starts at the last release, not at a test tag
+      # like v0.2.0-rc.1, so test tags can stay. A test tag itself compares
+      # with the tag before it, as GoReleaser does by default.
+      - name: Find the previous release
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: |
+          prev=$(git describe --tags --abbrev=0 --exclude '*-*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          if [ -n "$prev" ]; then echo "GORELEASER_PREVIOUS_TAG=$prev" >> "$GITHUB_ENV"; fi
+          echo "previous release: ${prev:-none}"
+
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Writes the Homebrew cask to ananthanandanan/homebrew-tap. A
+          # fine-grained token with Contents read and write on that repo only.
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
