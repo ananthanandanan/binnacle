@@ -61,9 +61,14 @@ secrets:
     valueFrom: arn:aws:secretsmanager:eu-west-1:123456789012:secret:rds!db-1a2b3c4d-AbCdEf
 ```
 
-Two locker numbers match, so the service uses that database. Nothing is opened. If your team keeps
-the password in a secret of its own, like `ledger/staging`, RDS does not know that secret, and one
-of the stack kinds below has to find the link.
+Two locker numbers match, so the service uses that database. Nothing is opened.
+
+If your team makes the secret itself, like `ledger/staging` with `DB_HOST` and `DB_PASSWORD` in it,
+this kind finds nothing. AWS's description of the database (what the RDS console shows, not data
+inside the database) does not name that secret. The only link is the address written inside the
+secret, which Binnacle does not read. Binnacle then looks at the CloudFormation stacks that made
+the database and the service (kinds 3 to 5 below). When no stack made them, the link cannot be
+proven, and the service shows `db?`.
 
 ## 3. One stack made both
 
