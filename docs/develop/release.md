@@ -50,18 +50,20 @@ Without `-X`, `--version` reads Go's build info (`version.go`). See
 
 ## The changelog
 
-GoReleaser sorts commits by the first word of their message:
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org): a type, an
+optional scope in brackets, a colon, then what the commit does. GoReleaser sorts commits by the
+type:
 
-| Group | Messages that start with |
-| --- | --- |
-| Added | `Add`, `Show`, `Link`, `Guess`, `Pick`, `Say`, `Sort` |
-| Fixed | `Fix` |
-| Docs | `Docs`, `docs`, `docgen`, `README`, `Explain`, `Permissions page` |
-| Build and CI | `CI:`, `Run the macOS` |
-| Other | anything else |
+| Group | Type | Example |
+| --- | --- | --- |
+| Added | `feat` | `feat: add a filter to :stacks` |
+| Fixed | `fix` | `fix(amplify): a staging app's site shows under staging` |
+| Docs | `docs` | `docs: explain the RDS secret link` |
+| Build and CI | `ci`, `build` | `ci: run the macOS build weekly` |
+| Other | `refactor`, `test`, `chore`, anything else | `chore: bump the AWS SDK` |
 
-So a commit message that says what it does, like `Add a filter to :stacks`, lands in the right
-place. Commits about the mockups, the design doc, or next steps are notes for the maintainer and
+Commits from before v0.1.3 use plain verbs (`Add`, `Fix`); only new commits go into a changelog.
+Commits about the mockups, the design doc, or next steps are notes for the maintainer and
 are left out. Each line starts with the commit's short ID, which GitHub links.
 
 ## Checklist

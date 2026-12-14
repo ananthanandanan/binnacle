@@ -61,7 +61,9 @@ screenshot.
 
 - Fill in the [template](.github/PULL_REQUEST_TEMPLATE.md).
 - One change per pull request.
-- Commit messages say what the change does: `Add a filter to :stacks`.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org): `feat: add a
+  filter to :stacks`, `fix: ...`, `docs: ...`. The type picks the changelog group (see
+  [Releasing](docs/develop/release.md#the-changelog)).
 - A visible change needs a before and after from `--demo`, same terminal size.
 
 ## Security

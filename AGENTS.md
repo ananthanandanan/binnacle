@@ -66,6 +66,11 @@ These rules apply to everyone who changes the code, human or AI agent.
   though it only reads. Say which profile and which calls.
 - Ask before installing tools.
 - Commit and push only when asked. Add files by name, never `git add .`.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org):
+  `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, or `chore:`, with an optional
+  scope like `fix(amplify):`. The type picks the release changelog's group (`.goreleaser.yaml`),
+  so a fix that is not `fix:` is missing from Fixed. One change per commit. The body says what was
+  wrong and why the change fixes it.
 
 ## Stack and builds
 

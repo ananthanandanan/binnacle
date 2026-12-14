@@ -65,18 +65,20 @@ changelog:
       - '(?i)mockups'
       - '(?i)design doc'
       - '^Set the next steps'
+  # Commit messages follow Conventional Commits (see AGENTS.md): the type
+  # picks the group. refactor, test, chore, and anything else go to Other.
   groups:
     - title: Added
-      regexp: '^(Add|Show|Link|Guess|Pick|Say|Sort)\b'
+      regexp: '^feat(\([^)]*\))?!?:'
       order: 0
     - title: Fixed
-      regexp: '^Fix\b'
+      regexp: '^fix(\([^)]*\))?!?:'
       order: 1
     - title: Docs
-      regexp: '^(Docs|docs|docgen|README|Explain|Permissions page)\b'
+      regexp: '^docs(\([^)]*\))?!?:'
       order: 2
     - title: Build and CI
-      regexp: '^(CI:|Run the macOS)'
+      regexp: '^(ci|build)(\([^)]*\))?!?:'
       order: 3
     - title: Other
       order: 999
