@@ -315,3 +315,20 @@ func TestBucketsOff(t *testing.T) {
 		t.Errorf("a word that is not true or false should say so: %v", err)
 	}
 }
+
+// Amplify sets Stage PRODUCTION on every app's production branch, so the
+// stage counts only when the name, tags, and config say nothing.
+func TestAmplifyStageIsWeakerThanTheName(t *testing.T) {
+	s := New(Config{}, "acme-dev")
+	stage := map[string]string{StageTag: "production"}
+	if p := s.Place("storefront-staging-dev", stage); p.Env.Name != "staging" || p.EnvFrom != "name" {
+		t.Errorf("a staging name should win over the stage: %s from %q", p.Env.Name, p.EnvFrom)
+	}
+	if p := s.Place("helpdesk-portal-main", stage); !p.Env.Prod() || p.EnvFrom != "amplify stage" {
+		t.Errorf("with nothing else, the stage should say production: %s from %q", p.Env.Name, p.EnvFrom)
+	}
+	tagged := map[string]string{StageTag: "production", "Environment": "production"}
+	if p := s.Place("storefront-staging-dev", tagged); !p.Env.Prod() {
+		t.Errorf("a real production tag still wins over the name: %s from %q", p.Env.Name, p.EnvFrom)
+	}
+}

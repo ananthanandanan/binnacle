@@ -3,6 +3,7 @@ package demo
 import (
 	"context"
 	"errors"
+	"github.com/ananthanandanan/binnacle/internal/groups"
 	"slices"
 	"time"
 
@@ -40,7 +41,7 @@ func Parts(ctx context.Context, profile string) (inventory.PartList, error) {
 			Branch: branch, Stage: stage, URL: "https://" + branch + ".d2hdportal" + account[:4] + ".amplifyapp.com",
 			Repo: "https://github.com/acme/helpdesk-portal", Created: day(100), Updated: day(1)}
 		if stage == "PRODUCTION" {
-			site.Tags = map[string]string{"stage": "production"}
+			site.Tags = map[string]string{groups.StageTag: "production"}
 		}
 		out = append(out, site)
 	}

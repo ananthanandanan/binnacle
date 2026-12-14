@@ -1,6 +1,10 @@
 package inventory
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ananthanandanan/binnacle/internal/groups"
+)
 
 func TestStackPartOf(t *testing.T) {
 	cases := []struct {
@@ -44,11 +48,11 @@ func TestStackPartMade(t *testing.T) {
 
 func TestBranchTags(t *testing.T) {
 	got := branchTags(map[string]string{"Application": "helpdesk"}, nil, "PRODUCTION")
-	if got["stage"] != "production" || got["Application"] != "helpdesk" {
-		t.Errorf("a PRODUCTION branch should be tagged stage=production, keeping the app's tags: %v", got)
+	if got[groups.StageTag] != "production" || got["Application"] != "helpdesk" {
+		t.Errorf("a PRODUCTION branch should carry the stage tag, keeping the app's tags: %v", got)
 	}
 	got = branchTags(nil, map[string]string{"Environment": "staging"}, "PRODUCTION")
-	if _, ok := got["stage"]; ok {
+	if _, ok := got[groups.StageTag]; ok {
 		t.Errorf("a branch's own environment tag wins over its stage: %v", got)
 	}
 	if got := branchTags(nil, nil, "BETA"); len(got) != 0 {

@@ -50,6 +50,11 @@ A tag in AWS fixes it for everyone, with no file to share. Binnacle reads these 
 `ledger-worker` above is sorted by its `Environment` tag. If your team uses other keys, list them
 under `tags:` in `.binnacle.yaml`.
 
+An Amplify website is a special case. Amplify sets the **Stage** of each app's production branch to
+Production by itself, so Binnacle counts that Stage only when the name, tags, and config give no
+environment. A site from an app named `storefront-staging` is in staging, even when its branch is
+marked Production. To put it in production, tag it `Environment=production`.
+
 ## 4. Or fix it in `.binnacle.yaml`
 
 Put the file next to your team's code, or in your home folder. For example, a team that calls

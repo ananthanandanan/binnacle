@@ -115,6 +115,10 @@ type twin struct {
 	env  Env
 }
 
+// StageTag is the tag an Amplify branch carries when its Stage is set to
+// PRODUCTION (see inventory). It is weaker than a real tag or the name.
+const StageTag = "binnacle:amplify-stage"
+
 // Item is one thing the profile holds.
 type Item struct {
 	Name string
@@ -271,6 +275,16 @@ func (s Sorter) place(it Item) Place {
 				from string
 			}{e, "cluster"})
 		}
+	}
+	// An Amplify branch's Stage counts only when nothing above gives an
+	// environment: Amplify sets PRODUCTION on every app's production
+	// branch, so on an app named like storefront-staging it is a default,
+	// not a statement.
+	if len(found) == 0 && strings.EqualFold(tags[StageTag], "production") {
+		found = append(found, struct {
+			env  Env
+			from string
+		}{s.envForValue("production"), "amplify stage"})
 	}
 	if e, ok := s.ProfileEnv(); ok {
 		found = append(found, struct {

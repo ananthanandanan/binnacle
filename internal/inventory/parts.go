@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"errors"
+	"github.com/ananthanandanan/binnacle/internal/groups"
 	"sort"
 	"strings"
 	"sync"
@@ -241,8 +242,9 @@ func amplifyApps(ctx context.Context, client *amplify.Client) ([]Part, error) {
 }
 
 // branchTags are an Amplify branch's tags over its app's. A branch whose
-// stage is set to PRODUCTION, with no environment tag of its own, is
-// tagged stage=production: AWS's own field says so.
+// stage is set to PRODUCTION, with no environment tag of its own, carries
+// groups.StageTag: AWS's own field says production, but Amplify sets it on
+// every app's production branch, so the name wins over it.
 func branchTags(app, branch map[string]string, stage string) map[string]string {
 	tags := map[string]string{}
 	for k, v := range app {
@@ -260,7 +262,7 @@ func branchTags(app, branch map[string]string, stage string) map[string]string {
 			}
 		}
 		if !has {
-			tags["stage"] = "production"
+			tags[groups.StageTag] = "production"
 		}
 	}
 	return tags
